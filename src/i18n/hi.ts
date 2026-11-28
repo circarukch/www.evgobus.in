@@ -3,6 +3,10 @@ import type { Dict } from "./en";
 /** Hindi. Machine-drafted: have a native speaker review before launch. */
 export const hi: Dict = {
   meta: { tagline: "इलेक्ट्रिक सफ़र, शुरू से आख़िर तक।", allTimesIst: "सभी समय भारतीय मानक समय (IST) में हैं।" },
+  footer: {
+    care: "Customer care:",
+    careSoon: "number coming soon",
+  },
   nav: {
     electric: "100% Electric Buses",
     findBooking: "बुकिंग खोजें",

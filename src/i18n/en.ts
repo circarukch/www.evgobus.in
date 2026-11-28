@@ -4,6 +4,10 @@
  */
 export const en = {
   meta: { tagline: "Electric travel, end to end.", allTimesIst: "All times are Indian Standard Time." },
+  footer: {
+    care: "Customer care:",
+    careSoon: "number coming soon",
+  },
   nav: {
     electric: "100% Electric Buses",
     findBooking: "Find booking",
