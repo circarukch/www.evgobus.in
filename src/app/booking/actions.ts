@@ -1,0 +1,102 @@
+"use server";
+
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { BookingError, cancelBooking, confirmPaidBooking, getBookingForCustomer } from "@/lib/booking";
+import { createOrder, paymentsTestMode, publicKeyId, razorpayConfigured, verifyCheckoutSignature } from "@/lib/razorpay";
+import { boardTimeFor } from "@/lib/ticket";
+
+export type StartPaymentResult =
+  | { kind: "error"; message: string }
+  | { kind: "confirmed" }
+  | { kind: "razorpay"; keyId: string; orderId: string; amount: number; pnr: string; phone: string; email: string | null; name: string };
+
+export async function startPayment(pnr: string, token: string): Promise<StartPaymentResult> {
+  const booking = await getBookingForCustomer(pnr, token);
+  if (!booking) return { kind: "error", message: "Booking not found." };
+  if (booking.status === "CONFIRMED") return { kind: "confirmed" };
+  if (booking.status !== "PENDING_PAYMENT" || !booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) {
+    if (booking.status === "PENDING_PAYMENT") {
+      await db.booking.update({ where: { id: booking.id }, data: { status: "EXPIRED" } });
+      revalidatePath(`/booking/${booking.pnr}`);
+    }
+    return { kind: "error", message: "Your seat hold has expired. Please pick your seats again." };
+  }
+
+  if (paymentsTestMode()) {
+    const orderId = `test_order_${randomBytes(8).toString("hex")}`;
+    await db.payment.create({
+      data: { bookingId: booking.id, provider: "test", providerOrderId: orderId, amountPaise: booking.totalPaise },
+    });
+    await confirmPaidBooking({ bookingId: booking.id, providerOrderId: orderId, providerPaymentId: `test_pay_${randomBytes(8).toString("hex")}` });
+    revalidatePath(`/booking/${booking.pnr}`);
+    return { kind: "confirmed" };
+  }
+
+  if (!razorpayConfigured()) {
+    return { kind: "error", message: "Online payment isn't set up yet. Please try again later." };
+  }
+
+  // Reuse an open order so retrying checkout doesn't create duplicates.
+  let payment = booking.payments.find((p) => p.status === "CREATED" && p.provider === "razorpay");
+  if (!payment) {
+    const order = await createOrder(booking.totalPaise, booking.pnr, { pnr: booking.pnr, bookingId: booking.id });
+    payment = await db.payment.create({
+      data: { bookingId: booking.id, providerOrderId: order.id, amountPaise: booking.totalPaise },
+    });
+  }
+  return {
+    kind: "razorpay",
+    keyId: publicKeyId(),
+    orderId: payment.providerOrderId,
+    amount: booking.totalPaise,
+    pnr: booking.pnr,
+    phone: booking.contactPhone,
+    email: booking.contactEmail,
+    name: booking.seats[0]?.passengerName ?? "",
+  };
+}
+
+export async function verifyPayment(
+  pnr: string,
+  token: string,
+  res: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string },
+): Promise<{ ok: boolean; message?: string }> {
+  const booking = await getBookingForCustomer(pnr, token);
+  if (!booking) return { ok: false, message: "Booking not found." };
+  const payment = booking.payments.find((p) => p.providerOrderId === res.razorpay_order_id);
+  if (!payment || !verifyCheckoutSignature(res.razorpay_order_id, res.razorpay_payment_id, res.razorpay_signature)) {
+    return { ok: false, message: "We couldn't verify this payment. If money was deducted it will be refunded automatically." };
+  }
+  const outcome = await confirmPaidBooking({
+    bookingId: booking.id,
+    providerOrderId: res.razorpay_order_id,
+    providerPaymentId: res.razorpay_payment_id,
+  });
+  revalidatePath(`/booking/${booking.pnr}`);
+  if (outcome === "refund") {
+    return { ok: false, message: "Sorry, your seats were released before payment finished. A full refund is on its way." };
+  }
+  return { ok: true };
+}
+
+export async function cancelBookingAction(pnr: string, token: string): Promise<{ ok: boolean; message: string }> {
+  const booking = await getBookingForCustomer(pnr, token);
+  if (!booking) return { ok: false, message: "Booking not found." };
+  try {
+    const { refundPaise } = await cancelBooking(booking.id, boardTimeFor(booking));
+    revalidatePath(`/booking/${booking.pnr}`);
+    return {
+      ok: true,
+      message:
+        refundPaise > 0
+          ? `Cancelled. ₹${Math.round(refundPaise / 100)} will be refunded to your original payment method in 5 to 7 working days.`
+          : "Cancelled.",
+    };
+  } catch (e) {
+    if (e instanceof BookingError) return { ok: false, message: e.message };
+    console.error("cancel failed", e);
+    return { ok: false, message: "Something went wrong. Please try again." };
+  }
+}

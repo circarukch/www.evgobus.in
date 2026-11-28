@@ -15,7 +15,8 @@ it works even before JavaScript loads.
 | Guntur ⇄ Hyderabad seed data (**sample** timings and fares) | ✅ |
 | Home page with **Reach by** (arrive-by) and **Leave on** search | ✅ |
 | Results with best-match ranking, buffer time, charging-halt info, seats left, date strip | ✅ |
-| Seat selection, Razorpay payment, e-ticket with QR, cancel and reschedule | Step 2 |
+| Seat selection, 10-minute seat hold, Razorpay payment (test mode until keys are set), QR e-ticket, manage and cancel with refunds | ✅ |
+| Reschedule, OTP login, SMS/WhatsApp/email tickets, Flexi, waitlist, languages | Step 2b |
 | Admin and operator panel, partner API | Step 3 |
 | Device testing and launch | Step 4 |
 
@@ -49,7 +50,13 @@ npm run db:seed               # load Guntur ⇄ Hyderabad sample data
 npm run dev                   # http://localhost:3000
 ```
 
-Checks: `npm run lint`, `npm run typecheck`, `npm run build`.
+Checks: `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run check:race` (fires 8 simultaneous holds on one seat; exactly one must win).
+
+## Payments
+
+Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (see `.env.example`), and point a Razorpay webhook for `payment.captured` and `order.paid` at `/api/payments/webhook`. Without keys, `PAYMENTS_TEST_MODE=true` confirms bookings without taking money. Test mode can never be on while keys are set.
+
+Refund policy (in `src/lib/booking.ts`): 90% back 24 hours or more before departure, 50% between 6 and 24 hours, none within 6 hours.
 
 ## Replacing the sample data
 

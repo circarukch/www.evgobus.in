@@ -190,6 +190,10 @@ model Booking {
   /// Seats are held until this time while payment is in progress.
   holdExpiresAt DateTime?
   source        String        @default("web")
+  /// Secret for the customer's ticket link; the PNR alone never opens a booking.
+  accessToken   String        @unique
+  cancelledAt   DateTime?
+  refundPaise   Int?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -237,6 +241,7 @@ model Payment {
   providerPaymentId String?
   amountPaise       Int
   status            PaymentStatus @default(CREATED)
+  providerRefundId  String?
   raw               Json?
   createdAt         DateTime      @default(now())
 

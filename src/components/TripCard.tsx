@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { TripOption } from "@/lib/search";
 import { formatPaise } from "@/lib/money";
 import { formatDuration, formatTime, istDateString } from "@/lib/time";
@@ -63,14 +64,18 @@ export function TripCard({ trip, best }: { trip: TripOption; best: boolean }) {
             {trip.cancelled ? "Cancelled" : soldOut ? "Sold out" : `${trip.seatsLeft} of ${trip.seatCount} seats left`}
           </p>
         </div>
-        <button
-          type="button"
-          disabled
-          title="Seat selection is coming in the next release"
-          className="min-h-11 rounded-xl bg-brand-900 px-5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-70"
-        >
-          {unavailable ? "Unavailable" : "Select seats"}
-        </button>
+{unavailable ? (
+          <span className="inline-flex min-h-11 items-center rounded-xl bg-slate-200 px-5 text-sm font-bold text-slate-500">
+            Unavailable
+          </span>
+        ) : (
+          <Link
+            href={`/book/${trip.scheduleId}/${trip.serviceDate}?${new URLSearchParams({ from: trip.board.slug, to: trip.drop.slug })}`}
+            className="inline-flex min-h-11 items-center rounded-xl bg-brand-800 px-5 text-sm font-bold text-white transition hover:bg-brand-900"
+          >
+            Select seats
+          </Link>
+        )}
       </div>
     </article>
   );

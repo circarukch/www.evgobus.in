@@ -8,7 +8,12 @@ export function SiteHeader() {
         <Link href="/" aria-label="EVGO bus home" className="rounded-lg">
           <Logo />
         </Link>
-        <p className="hidden text-sm font-medium text-brand-800 sm:block">Electric travel, end to end.</p>
+        <nav className="flex items-center gap-4 text-sm font-semibold">
+          <span className="hidden text-brand-800 md:inline">Electric travel, end to end.</span>
+          <Link href="/manage" className="rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50">
+            My booking
+          </Link>
+        </nav>
       </div>
     </header>
   );

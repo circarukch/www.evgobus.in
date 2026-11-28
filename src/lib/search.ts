@@ -69,8 +69,8 @@ export type TripOption = {
   scheduleId: string;
   serviceDate: string;
   routeName: string;
-  board: { name: string; city: string; landmark: string | null; at: Date };
-  drop: { name: string; city: string; landmark: string | null; at: Date };
+  board: { slug: string; name: string; city: string; landmark: string | null; at: Date };
+  drop: { slug: string; name: string; city: string; landmark: string | null; at: Date };
   durationMinutes: number;
   hubs: { name: string; haltMinutes: number }[];
   farePaise: number | null;
@@ -144,12 +144,14 @@ export async function searchTrips(input: SearchInput): Promise<SearchResult> {
           serviceDate,
           routeName: route.name,
           board: {
+            slug: boardStop.stop.slug,
             name: boardStop.stop.name,
             city: boardStop.stop.city,
             landmark: boardStop.stop.landmark,
             at: boardAt,
           },
           drop: {
+            slug: dropStop.stop.slug,
             name: dropStop.stop.name,
             city: dropStop.stop.city,
             landmark: dropStop.stop.landmark,
