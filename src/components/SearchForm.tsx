@@ -1,9 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { fmt } from "@/i18n/fmt";
 import { useI18n } from "@/i18n/client";
-import type { Place, SearchMode } from "@/lib/search";
+import type { Place } from "@/lib/search";
+
+export type TripType = "oneway" | "round" | "pass";
+/** "any" is a plain date search; the other two add a reach-by or leave-after time. */
+export type TimeMode = "any" | "arrive" | "depart";
 
 type Props = {
   places: Place[];
@@ -12,7 +17,10 @@ type Props = {
     from: string;
     to: string;
     date: string;
-    mode: SearchMode;
+    trip?: TripType;
+    /** Return date, for a round trip. */
+    ret?: string;
+    timeMode: TimeMode;
     time: string;
   };
   compact?: boolean;
@@ -22,30 +30,52 @@ const fieldLabel = "block text-xs font-semibold uppercase tracking-wide text-sla
 const fieldInput =
   "mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-medium text-slate-900 shadow-sm transition focus:border-leaf-500 focus:outline-none focus:ring-2 focus:ring-leaf-400/40";
 
+function addOneDay(date: string) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /**
  * A plain GET form, so search works even before JavaScript loads (or on old
- * browsers). JavaScript only adds the mode toggle and the swap button.
+ * browsers): the trip type and time choices are real radio buttons.
+ * JavaScript only shows and hides the fields that each choice needs.
  */
 export function SearchForm({ places, minDate, initial, compact = false }: Props) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<SearchMode>(initial.mode);
+  const [trip, setTrip] = useState<TripType>(initial.trip ?? "oneway");
+  const [timeMode, setTimeMode] = useState<TimeMode>(initial.timeMode);
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
-  const [time, setTime] = useState(initial.time || (initial.mode === "arrive" ? "09:00" : ""));
+  const [date, setDate] = useState(initial.date);
+  const [ret, setRet] = useState(initial.ret || addOneDay(initial.date));
+  const [time, setTime] = useState(initial.time || "09:00");
 
   const cities = places.filter((p) => p.kind === "city");
   const sameCity =
     from && to && places.find((p) => p.value === from)?.city === places.find((p) => p.value === to)?.city;
+  const badReturn = trip === "round" && ret < date;
 
   function swap() {
     setFrom(to);
     setTo(from);
   }
 
-  function pickMode(next: SearchMode) {
-    setMode(next);
-    if (next === "arrive" && !time) setTime("09:00");
+  function pickDate(next: string) {
+    setDate(next);
+    if (ret < next) setRet(next);
   }
+
+  const tripOptions: [TripType, string][] = [
+    ["oneway", t.search.oneWay],
+    ["round", t.search.roundTrip],
+    ["pass", t.search.pass],
+  ];
+  const timeOptions: [TimeMode, string][] = [
+    ["any", t.search.anyTime],
+    ["arrive", t.search.reachByAt],
+    ["depart", t.search.leaveAfterAt],
+  ];
 
   return (
     <form
@@ -53,36 +83,24 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
       method="get"
       className="rounded-3xl bg-white p-4 shadow-xl shadow-brand-900/10 ring-1 ring-slate-900/5 sm:p-6"
     >
-      <input type="hidden" name="mode" value={mode} />
-
-      <div
-        role="radiogroup"
-        aria-label={t.search.modeLabel}
-        className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-brand-50 p-1"
-      >
-        {(
-          [
-            ["arrive", t.search.reachBy, t.search.reachByHint],
-            ["depart", t.search.leaveOn, t.search.leaveOnHint],
-          ] as const
-        ).map(([value, label, hint]) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={mode === value}
-            onClick={() => pickMode(value)}
-            className={`rounded-xl px-3 py-2 text-left transition ${
-              mode === value ? "bg-brand-900 text-white shadow" : "text-brand-900 hover:bg-white"
-            }`}
-          >
-            <span className="block text-sm font-bold">{label}</span>
-            {!compact && (
-              <span className={`block text-xs ${mode === value ? "text-brand-100/80" : "text-slate-500"}`}>{hint}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <fieldset className="mb-4">
+        <legend className="sr-only">{t.search.tripType}</legend>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {tripOptions.map(([value, label]) => (
+            <label key={value} className="inline-flex cursor-pointer items-center gap-2 py-1 text-sm font-semibold">
+              <input
+                type="radio"
+                name="trip"
+                value={value}
+                checked={trip === value}
+                onChange={() => setTrip(value)}
+                className="h-5 w-5 cursor-pointer accent-brand-800"
+              />
+              <span className={trip === value ? "text-brand-900" : "text-slate-600"}>{label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr] md:items-end">
         <label className="block">
@@ -124,32 +142,114 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
         </label>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-[1fr_1fr_auto]">
-        <label className="block">
-          <span className={fieldLabel}>{mode === "arrive" ? t.search.reachOn : t.search.travelDate}</span>
-          <input type="date" name="date" required min={minDate} defaultValue={initial.date} className={fieldInput} />
-        </label>
-        <label className="block">
-          <span className={fieldLabel}>{mode === "arrive" ? t.search.reachBy : t.search.leaveAfter}</span>
-          <input
-            type="time"
-            name="time"
-            step={900}
-            required={mode === "arrive"}
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            className={fieldInput}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={Boolean(sameCity)}
-          className="col-span-full mt-1 inline-flex min-h-12 items-center justify-center rounded-xl bg-leaf-500 px-6 text-base font-bold text-brand-950 shadow-lg shadow-leaf-500/30 transition hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-50 md:col-span-1 md:self-end"
-        >
-          {mode === "arrive" ? t.search.findMyBus : t.search.searchBuses}
-        </button>
-      </div>
+      {trip === "pass" ? (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-gradient-to-br from-brand-50 to-leaf-50 p-4 ring-1 ring-leaf-500/20 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-bold text-brand-900">{t.search.passTitle}</p>
+            <p className="mt-0.5 text-sm text-slate-600">{t.search.passBody}</p>
+          </div>
+          <Link
+            href="/passes"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-leaf-500 px-6 text-base font-bold text-brand-950 shadow-lg shadow-leaf-500/30 transition hover:bg-leaf-400"
+          >
+            {t.search.seePasses}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+            <label className="block">
+              <span className={fieldLabel}>{timeMode === "arrive" ? t.search.reachOn : t.search.departOn}</span>
+              <input
+                type="date"
+                name="date"
+                required
+                min={minDate}
+                value={date}
+                onChange={(e) => pickDate(e.target.value)}
+                className={fieldInput}
+              />
+            </label>
+            {trip === "round" ? (
+              <label className="block">
+                <span className={fieldLabel}>{t.search.returnOn}</span>
+                <input
+                  type="date"
+                  name="ret"
+                  required
+                  min={date || minDate}
+                  value={ret}
+                  onChange={(e) => setRet(e.target.value)}
+                  className={fieldInput}
+                />
+              </label>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTrip("round")}
+                className="block rounded-xl text-left"
+                aria-label={t.search.roundTrip}
+              >
+                <span className={fieldLabel}>{t.search.returnOn}</span>
+                <span className="mt-1 flex min-h-[2.875rem] items-center rounded-xl border border-dashed border-slate-300 px-3 text-sm font-semibold text-brand-800 transition hover:border-leaf-500 hover:bg-leaf-50">
+                  + {t.search.roundTrip}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <fieldset className="min-w-0">
+              <legend className={fieldLabel}>{t.search.timeLabel}</legend>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl bg-brand-50 p-1">
+                  {timeOptions.map(([value, label]) => (
+                    <label
+                      key={value}
+                      className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-semibold transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-leaf-400 ${
+                        timeMode === value ? "bg-brand-900 text-white shadow" : "text-brand-900 hover:bg-white"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="mode"
+                        value={value}
+                        checked={timeMode === value}
+                        onChange={() => setTimeMode(value)}
+                        className="sr-only"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                {timeMode !== "any" && (
+                  <input
+                    type="time"
+                    name="time"
+                    step={900}
+                    required
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    aria-label={timeMode === "arrive" ? t.search.reachByAt : t.search.leaveAfterAt}
+                    className="block w-32 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base font-medium text-slate-900 shadow-sm focus:border-leaf-500 focus:outline-none focus:ring-2 focus:ring-leaf-400/40"
+                  />
+                )}
+              </div>
+              {!compact && timeMode === "any" && <p className="mt-1.5 text-xs text-slate-500">{t.search.timeHint}</p>}
+            </fieldset>
+
+            <button
+              type="submit"
+              disabled={Boolean(sameCity) || badReturn}
+              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl bg-leaf-500 px-8 text-base font-bold text-brand-950 shadow-lg shadow-leaf-500/30 transition hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {timeMode === "arrive" ? t.search.findMyBus : t.search.searchBuses}
+            </button>
+          </div>
+        </>
+      )}
       {sameCity && <p className="mt-2 text-sm text-red-600">{t.search.sameCity}</p>}
+      {badReturn && <p className="mt-2 text-sm text-red-600">{t.search.returnBeforeDepart}</p>}
     </form>
   );
 }

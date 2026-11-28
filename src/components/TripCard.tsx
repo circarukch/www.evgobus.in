@@ -5,9 +5,17 @@ import type { TripOption } from "@/lib/search";
 import { formatPaise } from "@/lib/money";
 import { formatDuration, formatTime, istDateString } from "@/lib/time";
 
-type Props = { trip: TripOption; best: boolean; t: Dict["trip"]; locale: string };
+type Props = {
+  trip: TripOption;
+  best: boolean;
+  t: Dict["trip"];
+  locale: string;
+  /** Extra query params for the seat page, e.g. a round trip's return date. */
+  extra?: Record<string, string>;
+};
 
-export function TripCard({ trip, best, t, locale }: Props) {
+export function TripCard({ trip, best, t, locale, extra }: Props) {
+  const bookHref = `/book/${trip.scheduleId}/${trip.serviceDate}?${new URLSearchParams({ from: trip.board.slug, to: trip.drop.slug, ...extra })}`;
   const bufferText = (minutes: number) => (minutes <= 0 ? t.onTime : fmt(t.buffer, { d: formatDuration(minutes) }));
   const tagLabel = (tag: string) => (tag === "Best match" ? t.bestMatch : tag === "Lowest fare" ? t.lowestFare : tag);
   const soldOut = trip.seatsLeft === 0;
@@ -84,14 +92,14 @@ export function TripCard({ trip, best, t, locale }: Props) {
           </span>
         ) : soldOut ? (
           <Link
-            href={`/book/${trip.scheduleId}/${trip.serviceDate}?${new URLSearchParams({ from: trip.board.slug, to: trip.drop.slug })}`}
+            href={bookHref}
             className="inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-bold text-brand-800 ring-1 ring-brand-800/40 hover:bg-brand-50"
           >
             {t.alertMe}
           </Link>
         ) : (
           <Link
-            href={`/book/${trip.scheduleId}/${trip.serviceDate}?${new URLSearchParams({ from: trip.board.slug, to: trip.drop.slug })}`}
+            href={bookHref}
             className="inline-flex min-h-11 items-center rounded-xl bg-brand-800 px-5 text-sm font-bold text-white transition hover:bg-brand-900"
           >
             {t.selectSeats}

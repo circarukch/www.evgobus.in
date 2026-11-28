@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SearchForm } from "@/components/SearchForm";
+import { redirect } from "next/navigation";
+import { SearchForm, type TimeMode } from "@/components/SearchForm";
 import { TripCard } from "@/components/TripCard";
 import { fmt, getDict } from "@/i18n";
 import { formatPaise } from "@/lib/money";
@@ -9,7 +10,21 @@ import { addDays, formatClock, formatDay, istDateString, isValidDateString, pars
 
 export const dynamic = "force-dynamic";
 
-type Params = { from?: string; to?: string; date?: string; mode?: string; time?: string };
+type Params = {
+  from?: string;
+  to?: string;
+  date?: string;
+  mode?: string;
+  time?: string;
+  /** "oneway" (default), "round" or "pass". */
+  trip?: string;
+  /** Round trip: the return date. */
+  ret?: string;
+  /** Round trip: "return" once the onward leg is booked. */
+  leg?: string;
+  /** Round trip, return leg: the onward booking's PNR, for display. */
+  onward?: string;
+};
 
 export const metadata: Metadata = { title: "Search buses" };
 
@@ -19,9 +34,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const day = (d: string, style: "short" | "long" = "short") => formatDay(d, style, locale);
   const today = istDateString();
 
-  const mode: SearchMode = params.mode === "depart" ? "depart" : "arrive";
+  if (params.trip === "pass") redirect("/passes");
+
   const date = isValidDateString(params.date) && params.date >= today ? params.date : today;
-  const time = parseTime(params.time);
+  // The time is optional: with no mode (or "any") this is a plain date search.
+  const parsedTime = parseTime(params.time);
+  const timeMode: TimeMode =
+    params.mode === "arrive" ? "arrive" : params.mode === "depart" && parsedTime !== null ? "depart" : "any";
+  const mode: SearchMode = timeMode === "arrive" ? "arrive" : "depart";
+  const time = timeMode === "any" ? null : parsedTime;
+
+  const returnLeg = params.trip === "round" && params.leg === "return";
+  const ret = params.trip === "round" && !returnLeg && isValidDateString(params.ret) ? params.ret : null;
+  const roundTrip = returnLeg || ret !== null;
+  const onwardPnr = returnLeg && params.onward && /^[A-Z0-9]{4,12}$/.test(params.onward) ? params.onward : null;
   const from = parsePlace(params.from);
   const to = parsePlace(params.to);
   const fromPlace = places.find((p) => p.value === params.from);
@@ -37,9 +63,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       from: params.from ?? "",
       to: params.to ?? "",
       date: d,
-      mode,
+      mode: timeMode,
       ...(time !== null ? { time: formatClock(time) } : {}),
+      ...(ret ? { trip: "round", ret: ret < d ? d : ret } : {}),
+      ...(returnLeg ? { trip: "round", leg: "return", ...(onwardPnr ? { onward: onwardPnr } : {}) } : {}),
     })}`;
+  // Onward leg of a round trip: the seat page carries the return date through to the ticket.
+  const bookExtra = ret && ret >= date ? { ret } : undefined;
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6">
@@ -50,7 +80,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               {fromPlace?.label ?? t.search.from} → {toPlace?.label ?? t.search.to}
             </span>
             <span className="block text-xs text-brand-100/80">
-              {mode === "arrive"
+              {timeMode === "arrive"
                 ? fmt(t.search.summaryReachBy, {
                     time: time !== null ? formatClock(time) : t.search.endOfDay,
                     date: day(date, "long"),
@@ -58,6 +88,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 : time !== null
                   ? fmt(t.search.summaryAfter, { date: day(date, "long"), time: formatClock(time) })
                   : day(date, "long")}
+              {ret && ` · ${fmt(t.search.summaryReturn, { date: day(ret, "long") })}`}
             </span>
           </span>
           <span className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold group-open:hidden">
@@ -73,12 +104,45 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               from: params.from ?? "",
               to: params.to ?? "",
               date,
-              mode,
+              trip: ret ? "round" : "oneway",
+              ret: ret ?? undefined,
+              timeMode,
               time: time !== null ? formatClock(time) : "",
             }}
           />
         </div>
       </details>
+
+      {roundTrip && (
+        <div className="mb-4">
+          <ol className="grid grid-cols-2 gap-2 text-sm">
+            <li
+              className={`rounded-xl px-3 py-2 ring-1 ${
+                returnLeg ? "bg-leaf-50 text-leaf-800 ring-leaf-500/30" : "bg-brand-900 text-white ring-brand-900"
+              }`}
+            >
+              <span className="block font-bold">
+                {returnLeg ? "✓ " : "1 · "}
+                {t.search.legOnward}
+              </span>
+              <span className={`block truncate text-xs ${returnLeg ? "" : "text-brand-100/80"}`}>
+                {returnLeg ? (onwardPnr ? fmt(t.search.onwardBooked, { pnr: onwardPnr }) : "") : day(date)}
+              </span>
+            </li>
+            <li
+              className={`rounded-xl px-3 py-2 ring-1 ${
+                returnLeg ? "bg-brand-900 text-white ring-brand-900" : "bg-white text-brand-900 ring-slate-900/5"
+              }`}
+            >
+              <span className="block font-bold">2 · {t.search.legReturn}</span>
+              <span className={`block truncate text-xs ${returnLeg ? "text-brand-100/80" : "text-slate-500"}`}>
+                {returnLeg ? day(date) : ret ? day(ret) : ""}
+              </span>
+            </li>
+          </ol>
+          <p className="mt-2 text-xs text-slate-600">{returnLeg ? t.search.returnHint : t.search.onwardHint}</p>
+        </div>
+      )}
 
       {result && (
         <>
@@ -150,7 +214,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           ) : (
             <div className="grid gap-3">
               {result.options.map((trip) => (
-                <TripCard key={trip.key} trip={trip} best={trip.key === result.bestKey} t={t.trip} locale={locale} />
+                <TripCard
+                  key={trip.key}
+                  trip={trip}
+                  best={trip.key === result.bestKey}
+                  t={t.trip}
+                  locale={locale}
+                  extra={bookExtra}
+                />
               ))}
             </div>
           )}

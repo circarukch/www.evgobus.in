@@ -20,6 +20,7 @@ import {
   verifyCheckoutSignature,
 } from "@/lib/razorpay";
 import { boardTimeFor } from "@/lib/ticket";
+import { isValidDateString } from "@/lib/time";
 
 export type StartPaymentResult =
   | { kind: "error"; message: string }
@@ -160,11 +161,17 @@ export async function changeDateAction(form: FormData) {
   redirect(target);
 }
 
+/** Keeps a round trip's return date on the ticket URL across the payment-step forms. */
+function retParam(form: FormData) {
+  const ret = String(form.get("ret") ?? "");
+  return isValidDateString(ret) ? `&ret=${ret}` : "";
+}
+
 /** A travel agent pays for a held booking from their wallet. */
 export async function payFromWalletAction(form: FormData) {
   const pnr = String(form.get("pnr") ?? "");
   const token = String(form.get("t") ?? "");
-  const back = `/booking/${pnr}?t=${encodeURIComponent(token)}`;
+  const back = `/booking/${pnr}?t=${encodeURIComponent(token)}${retParam(form)}`;
   const user = await currentUser();
   const booking = await getBookingForCustomer(pnr, token);
   if (!booking || !user || user.role !== "AGENT" || !user.agentId || booking.agentId !== user.agentId) {
@@ -186,7 +193,7 @@ export async function payFromWalletAction(form: FormData) {
 export async function applyMilesAction(form: FormData) {
   const pnr = String(form.get("pnr") ?? "");
   const token = String(form.get("t") ?? "");
-  const back = `/booking/${pnr}?t=${encodeURIComponent(token)}`;
+  const back = `/booking/${pnr}?t=${encodeURIComponent(token)}${retParam(form)}`;
   const user = await currentUser();
   const booking = await getBookingForCustomer(pnr, token);
   if (booking && user && booking.userId === user.id) {
@@ -205,7 +212,7 @@ export async function applyMilesAction(form: FormData) {
 export async function applyPassAction(form: FormData) {
   const pnr = String(form.get("pnr") ?? "");
   const token = String(form.get("t") ?? "");
-  let back = `/booking/${pnr}?t=${encodeURIComponent(token)}`;
+  let back = `/booking/${pnr}?t=${encodeURIComponent(token)}${retParam(form)}`;
   const user = await currentUser();
   const booking = await getBookingForCustomer(pnr, token);
   if (booking && user && booking.userId === user.id) {

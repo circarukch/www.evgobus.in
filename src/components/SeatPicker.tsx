@@ -25,6 +25,8 @@ type Props = {
   /** Logged-in customer's mobile, to prefill the contact field. */
   phone?: string;
   email?: string | null;
+  /** Round trip: the return date, carried through to the ticket page. */
+  ret?: string;
 };
 
 const inr = (paise: number) =>
@@ -85,6 +87,7 @@ export function SeatPicker(props: Props) {
       <input type="hidden" name="serviceDate" value={props.serviceDate} />
       <input type="hidden" name="from" value={props.board.slug} />
       <input type="hidden" name="to" value={props.drop.slug} />
+      {props.ret && <input type="hidden" name="ret" value={props.ret} />}
       {selected.map((s) => (
         <input key={s} type="hidden" name="seat" value={s} />
       ))}

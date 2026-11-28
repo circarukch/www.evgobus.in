@@ -15,19 +15,19 @@ import { formatPaise } from "@/lib/money";
 import { paymentsTestMode } from "@/lib/razorpay";
 import { CHANGE_CUTOFF_HOURS, canChangeDate } from "@/lib/reschedule";
 import { ticketStops } from "@/lib/ticket";
-import { formatDay, formatDuration, formatTime, istDateString } from "@/lib/time";
+import { formatDay, formatDuration, formatTime, istDateString, isValidDateString } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
 type Props = {
   params: Promise<{ pnr: string }>;
-  searchParams: Promise<{ t?: string; walletError?: string; passError?: string }>;
+  searchParams: Promise<{ t?: string; walletError?: string; passError?: string; ret?: string }>;
 };
 
 export default async function BookingPage({ params, searchParams }: Props) {
   const { pnr } = await params;
-  const { t, walletError, passError } = await searchParams;
+  const { t, walletError, passError, ret: retParam } = await searchParams;
   const [booking, { t: tr, locale }] = await Promise.all([getBookingForCustomer(pnr, t), getDict()]);
   const L = tr.booking;
   const GENDER: Record<string, string> = { F: L.genderF, M: L.genderM, X: L.genderX };
@@ -48,6 +48,18 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const status = booking.status;
   const isPending = status === "PENDING_PAYMENT" && booking.holdExpiresAt && booking.holdExpiresAt > new Date();
   const isConfirmed = status === "CONFIRMED";
+  // Round trip: this was the onward leg, and the customer still has the return to book.
+  const ret = isValidDateString(retParam) && retParam >= istDateString(board.at) ? retParam : null;
+  const returnHref = ret
+    ? `/search?${new URLSearchParams({
+        from: `city:${drop.stop.city}`,
+        to: `city:${board.stop.city}`,
+        date: ret,
+        trip: "round",
+        leg: "return",
+        onward: booking.pnr,
+      })}`
+    : null;
   const viewer = isPending ? await currentUser() : null;
   const fares = booking.seats.reduce((n, s) => n + s.farePaise, 0);
   const milesOwner = viewer && !booking.agentId && viewer.id === booking.userId ? viewer : null;
@@ -221,6 +233,25 @@ export default async function BookingPage({ params, searchParams }: Props) {
       </div>
 
       <aside className="grid gap-4">
+        {isConfirmed && ret && returnHref && (
+          <div className="rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-teal-brand p-4 text-white shadow-lg shadow-brand-900/20 sm:p-5 print:hidden">
+            <h2 className="font-bold">{L.returnTitle}</h2>
+            <p className="mt-1 text-sm text-white/85">
+              {fmt(L.returnBody, { from: drop.stop.city, to: board.stop.city, date: formatDay(ret, "long", locale) })}
+            </p>
+            <Link
+              href={returnHref}
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-leaf-500 px-5 text-sm font-bold text-brand-950 transition hover:bg-leaf-400"
+            >
+              {L.returnCta} →
+            </Link>
+          </div>
+        )}
+        {isPending && ret && (
+          <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800 ring-1 ring-brand-800/10 print:hidden">
+            {fmt(L.returnAfterPay, { date: formatDay(ret, "long", locale) })}
+          </p>
+        )}
         {isPending && agent && (
           <form
             action={payFromWalletAction}
@@ -228,6 +259,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
           >
             <input type="hidden" name="pnr" value={booking.pnr} />
             <input type="hidden" name="t" value={t} />
+            {ret && <input type="hidden" name="ret" value={ret} />}
             <h2 className="font-bold text-brand-900">Agent wallet · {agent.name}</h2>
             <p className="text-slate-600">
               Balance {formatPaise(agent.balancePaise)}
@@ -251,6 +283,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
           >
             <input type="hidden" name="pnr" value={booking.pnr} />
             <input type="hidden" name="t" value={t} />
+            {ret && <input type="hidden" name="ret" value={ret} />}
             <h2 className="font-bold text-brand-900">Your pass</h2>
             {passError && (
               <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">
@@ -302,6 +335,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
           >
             <input type="hidden" name="pnr" value={booking.pnr} />
             <input type="hidden" name="t" value={t} />
+            {ret && <input type="hidden" name="ret" value={ret} />}
             <h2 className="font-bold text-leaf-700">EVGO Miles</h2>
             {booking.milesUsed > 0 ? (
               <>
