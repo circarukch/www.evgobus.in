@@ -14,6 +14,10 @@ type Props = {
   serviceDate: string;
   seatMap: SeatMap;
   taken: string[];
+  /** Gender ("F", "M", "X") of whoever holds each taken seat. */
+  takenGender?: Record<string, string>;
+  /** Women travelling mode: highlight seats next to women, flag seats next to men. */
+  women?: boolean;
   farePaise: number;
   maxSeats: number;
   board: StopOption;
@@ -47,6 +51,40 @@ export function SeatPicker(props: Props) {
   const [flexi, setFlexi] = useState(false);
   const taken = new Set(props.taken);
   const errors = state.fieldErrors ?? {};
+  const genderOf = props.takenGender ?? {};
+
+  // The seat sharing the same pair (no aisle in between), for each seat.
+  const neighbour = new Map<string, string>();
+  for (const deck of props.seatMap.decks) {
+    for (const row of deck.rows) {
+      row.forEach((seat, c) => {
+        if (!seat) return;
+        const next = row[c + 1];
+        if (next) {
+          neighbour.set(seat.code, next.code);
+          neighbour.set(next.code, seat.code);
+        }
+      });
+    }
+  }
+  /** Who sits next to a free seat: "F", "M"/"X", or null when the neighbour is free or there is none. */
+  const besideGender = (code: string) => {
+    const n = neighbour.get(code);
+    return n && taken.has(n) ? (genderOf[n] ?? "X") : null;
+  };
+
+  /** Women mode: next to a woman first, then a free pair (window first), never next to a man if avoidable. */
+  function pickForMe() {
+    const seats = props.seatMap.decks.flatMap((d) => d.rows.flat()).filter((x) => x !== null);
+    const score = (seat: (typeof seats)[number]) => {
+      const beside = besideGender(seat.code);
+      return (beside === "F" ? 300 : beside === null ? 200 : 0) + (seat.type === "window" ? 10 : 0);
+    };
+    const best = seats
+      .filter((seat) => !taken.has(seat.code) && !selected.includes(seat.code))
+      .sort((a, b) => score(b) - score(a))[0];
+    if (best) toggle(best.code);
+  }
 
   // After a rejected booking, reload seat availability (a seat may have just sold).
   useEffect(() => {
@@ -67,7 +105,11 @@ export function SeatPicker(props: Props) {
 
   function changeStops(from: string, to: string) {
     setSelected([]);
-    router.replace(`${pathname}?${new URLSearchParams({ from, to })}`, { scroll: false });
+    // Keep the round-trip and women-mode flags when the stops change.
+    const q = new URLSearchParams(window.location.search);
+    q.set("from", from);
+    q.set("to", to);
+    router.replace(`${pathname}?${q}`, { scroll: false });
   }
 
   const total = selected.length * (props.farePaise + (flexi ? props.flexiPaise : 0));
@@ -152,7 +194,41 @@ export function SeatPicker(props: Props) {
               <span className="text-[10px] font-bold text-brand-800">W</span>
               {t.window}
             </li>
+            <li className="flex items-center gap-1.5">
+              <span className="grid h-4 w-4 place-items-center rounded bg-rose-100 text-[10px] text-rose-500">♀</span>
+              {t.bookedWoman}
+            </li>
+            {props.women && (
+              <>
+                <li className="flex items-center gap-1.5">
+                  <span className="h-4 w-4 rounded border-2 border-rose-400 bg-rose-50" />
+                  {t.nextToWoman}
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  {t.nextToMan}
+                </li>
+              </>
+            )}
           </ul>
+
+          {props.women && (
+            <div className="mt-3 flex flex-col gap-2 rounded-xl bg-rose-50 p-3 ring-1 ring-rose-200 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-rose-900">
+                <span className="block font-bold">♀ {t.womenOn}</span>
+                {t.womenOnBody}
+              </p>
+              {props.bookingOpen && (
+                <button
+                  type="button"
+                  onClick={pickForMe}
+                  className="min-h-10 shrink-0 rounded-lg bg-rose-500 px-3 text-sm font-bold text-white hover:bg-rose-600"
+                >
+                  {t.pickForMe}
+                </button>
+              )}
+            </div>
+          )}
 
           {props.seatMap.decks.map((deck) => (
             <div
@@ -181,23 +257,35 @@ export function SeatPicker(props: Props) {
                       if (!seat) return <span key={c} aria-hidden="true" />;
                       const isTaken = taken.has(seat.code);
                       const isSel = selected.includes(seat.code);
+                      const byWoman = isTaken && genderOf[seat.code] === "F";
+                      const beside = !isTaken && props.women ? besideGender(seat.code) : null;
                       return (
                         <button
                           key={seat.code}
                           type="button"
                           disabled={isTaken || !props.bookingOpen}
                           aria-pressed={isSel}
-                          aria-label={`${fmt(t.seatAria, { code: seat.code })}${seat.type === "window" ? t.windowAria : ""}${isTaken ? t.bookedAria : ""}`}
+                          aria-label={`${fmt(t.seatAria, { code: seat.code })}${seat.type === "window" ? t.windowAria : ""}${isTaken ? t.bookedAria : ""}${byWoman ? t.bookedWomanAria : ""}${beside === "F" ? t.nextToWomanAria : beside ? t.nextToManAria : ""}`}
                           onClick={() => toggle(seat.code)}
                           className={`relative grid aspect-square min-h-11 place-items-center rounded-lg text-xs font-bold transition ${
                             isTaken
-                              ? "cursor-not-allowed bg-slate-200 text-slate-400"
+                              ? byWoman
+                                ? "cursor-not-allowed bg-rose-100 text-rose-400"
+                                : "cursor-not-allowed bg-slate-200 text-slate-400"
                               : isSel
                                 ? "bg-leaf-500 text-brand-950 shadow-md"
-                                : "border-2 border-brand-700 bg-white text-brand-800 hover:bg-brand-50"
+                                : beside === "F"
+                                  ? "border-2 border-rose-400 bg-rose-50 text-brand-800 hover:bg-rose-100"
+                                  : "border-2 border-brand-700 bg-white text-brand-800 hover:bg-brand-50"
                           }`}
                         >
-                          {seat.code}
+                          {byWoman ? "♀" : seat.code}
+                          {beside && beside !== "F" && !isSel && (
+                            <span
+                              className="absolute bottom-1 right-1 h-2 w-2 rounded-full bg-amber-500"
+                              aria-hidden="true"
+                            />
+                          )}
                           {seat.type === "window" && !isTaken && (
                             <span className="absolute right-0.5 top-0 text-[9px] font-bold opacity-70">W</span>
                           )}
@@ -267,7 +355,14 @@ export function SeatPicker(props: Props) {
                         ["X", t.other],
                       ].map(([v, l]) => (
                         <label key={v} className="cursor-pointer">
-                          <input type="radio" name={`gender_${seat}`} value={v} required className="peer sr-only" />
+                          <input
+                            type="radio"
+                            name={`gender_${seat}`}
+                            value={v}
+                            required
+                            defaultChecked={props.women && i === 0 && v === "F"}
+                            className="peer sr-only"
+                          />
                           <span className="block rounded-xl border border-slate-200 bg-white py-2 text-center text-sm font-semibold text-slate-700 peer-checked:border-brand-800 peer-checked:bg-brand-800 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-leaf-400">
                             {l}
                           </span>

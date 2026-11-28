@@ -77,15 +77,17 @@ export async function getTripContext(scheduleId: string, serviceDate: string, fr
     include: {
       seats: {
         where: { booking: activeSeatFilter() },
-        select: { seatCode: true, fromSeq: true, toSeq: true },
+        select: { seatCode: true, fromSeq: true, toSeq: true, passengerGender: true },
       },
       bus: true,
     },
   });
 
-  const taken = new Set(
-    (trip?.seats ?? []).filter((s) => s.fromSeq < drop.sequence && board.sequence < s.toSeq).map((s) => s.seatCode),
-  );
+  const overlapping = (trip?.seats ?? []).filter((s) => s.fromSeq < drop.sequence && board.sequence < s.toSeq);
+  const taken = new Set(overlapping.map((s) => s.seatCode));
+  // Only the gender of whoever holds a taken seat, so women can choose to sit next to women.
+  const takenGender: Record<string, string> = {};
+  for (const s of overlapping) takenGender[s.seatCode] = s.passengerGender;
 
   const bookingOpen = trip?.status !== "CANCELLED" && board.at.getTime() - Date.now() > BOOKING_CUTOFF_MINUTES * 60_000;
 
@@ -104,6 +106,7 @@ export async function getTripContext(scheduleId: string, serviceDate: string, fr
     distanceKm: Math.abs(drop.distanceKm - board.distanceKm),
     hubs: stops.filter((s) => s.isHub && s.sequence > board.sequence && s.sequence < drop.sequence),
     taken: [...taken],
+    takenGender,
     trip,
     bookingOpen,
   };

@@ -12,9 +12,11 @@ type Props = {
   locale: string;
   /** Extra query params for the seat page, e.g. a round trip's return date. */
   extra?: Record<string, string>;
+  /** Women travelling mode: show how many women are on this leg. */
+  women?: boolean;
 };
 
-export function TripCard({ trip, best, t, locale, extra }: Props) {
+export function TripCard({ trip, best, t, locale, extra, women = false }: Props) {
   const bookHref = `/book/${trip.scheduleId}/${trip.serviceDate}?${new URLSearchParams({ from: trip.board.slug, to: trip.drop.slug, ...extra })}`;
   const bufferText = (minutes: number) => (minutes <= 0 ? t.onTime : fmt(t.buffer, { d: formatDuration(minutes) }));
   const tagLabel = (tag: string) => (tag === "Best match" ? t.bestMatch : tag === "Lowest fare" ? t.lowestFare : tag);
@@ -28,8 +30,18 @@ export function TripCard({ trip, best, t, locale, extra }: Props) {
         best ? "ring-2 ring-leaf-500" : "ring-slate-900/5"
       } ${unavailable ? "opacity-60" : ""}`}
     >
-      {(trip.tags.length > 0 || trip.bufferMinutes !== null) && (
+      {(trip.tags.length > 0 || trip.bufferMinutes !== null || women) && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+          {women && (
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700 ring-1 ring-rose-200">
+              ♀{" "}
+              {trip.womenOnBoard === 0
+                ? t.womenNone
+                : trip.womenOnBoard === 1
+                  ? t.womenOnBoardOne
+                  : fmt(t.womenOnBoard, { n: trip.womenOnBoard })}
+            </span>
+          )}
           {trip.tags.map((tag) => (
             <span
               key={tag}
