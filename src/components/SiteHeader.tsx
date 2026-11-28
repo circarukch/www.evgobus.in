@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { setLocaleAction } from "@/app/lang/actions";
-import { Logo } from "@/components/Logo";
+import { BoltIcon, Logo } from "@/components/Logo";
 import { ENABLED_LOCALES, LOCALE_NAMES, getDict } from "@/i18n";
 import { currentUser } from "@/lib/auth";
 
@@ -15,7 +15,9 @@ export async function SiteHeader() {
           <Logo />
         </Link>
         <nav className="flex items-center gap-1 text-sm font-semibold sm:gap-3">
-          <span className="mr-2 hidden text-brand-800 xl:inline">{t.meta.tagline}</span>
+          <span className="mr-1 hidden items-center gap-1 whitespace-nowrap rounded-full bg-leaf-50 px-2.5 py-1 text-xs font-bold text-leaf-700 ring-1 ring-leaf-500/30 min-[400px]:inline-flex sm:mr-2 sm:text-sm">
+            <BoltIcon className="h-3.5 w-3.5" /> {t.nav.electric}
+          </span>
           {ENABLED_LOCALES.length > 1 && (
             <form action={setLocaleAction} aria-label={t.nav.language} className="flex rounded-lg bg-slate-100 p-0.5">
               {ENABLED_LOCALES.map((l) => (
@@ -50,9 +52,6 @@ export async function SiteHeader() {
               Agent
             </Link>
           )}
-          <Link href="/passes" className="hidden rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50 lg:inline">
-            Passes
-          </Link>
           <Link href="/manage" className="hidden rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50 md:inline">
             {t.nav.findBooking}
           </Link>

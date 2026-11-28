@@ -3,12 +3,18 @@ import type { Dict } from "./en";
 /** Telugu. Machine-drafted: have a native speaker review before launch. */
 export const te: Dict = {
   meta: { tagline: "ఎలక్ట్రిక్ ప్రయాణం, మొదటి నుండి చివరి వరకు.", allTimesIst: "అన్ని సమయాలు భారత ప్రామాణిక సమయం (IST)." },
-  nav: { findBooking: "బుకింగ్ వెతకండి", myTrips: "నా ప్రయాణాలు", login: "లాగిన్", language: "భాష" },
+  nav: {
+    electric: "100% Electric Buses",
+    findBooking: "బుకింగ్ వెతకండి",
+    myTrips: "నా ప్రయాణాలు",
+    login: "లాగిన్",
+    language: "భాష",
+  },
   home: {
     badge: "100% ఎలక్ట్రిక్ ఇంటర్‌సిటీ బస్సులు",
     title1: "మీరు ఎప్పుడు చేరాలో చెప్పండి.",
     title2: "సరైన బస్సు మేము చూపిస్తాం.",
-    subtitle: "గుంటూరు, విజయవాడ మరియు హైదరాబాద్ మధ్య నిశ్శబ్దమైన, కాలుష్యం లేని EVGO కోచ్‌లు.",
+    subtitle: "నిశ్శబ్దమైన, కాలుష్యం లేని EVGO కోచ్‌లు.",
     popular: "ప్రముఖ మార్గాలు",
     f1t: "సమయానికి చేరండి",
     f1b: "మీరు చేరాల్సిన సమయంతో వెతకండి. తగినంత సమయం మిగిలేలా మిమ్మల్ని చేర్చే బస్సును చూపిస్తాం.",
