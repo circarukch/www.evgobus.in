@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 export function BoltIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
@@ -6,15 +8,12 @@ export function BoltIcon({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
+/** The official EVGO wordmark (blue to green gradient). */
 export function Logo() {
   return (
-    <span className="inline-flex items-center gap-2 font-extrabold tracking-tight text-white">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-volt-500 text-navy-950">
-        <BoltIcon className="h-5 w-5" />
-      </span>
-      <span className="text-lg leading-none">
-        EVGO<span className="font-semibold text-volt-400"> bus</span>
-      </span>
+    <span className="inline-flex items-center gap-2">
+      <Image src="/evgo-logo.png" alt="EVGO" width={333} height={96} priority className="h-8 w-auto sm:h-9" />
+      <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-brand-800">Bus</span>
     </span>
   );
 }

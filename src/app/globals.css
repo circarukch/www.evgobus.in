@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
-/* EVGO brand. Navy comes from evgo.earth's theme colour; the electric green
-   accent is our pick until the official palette is shared. */
+/* EVGO brand, sampled from the official logo: a blue to teal to green
+   gradient (#0670b4 -> #089695 -> #6cc24a). */
 @theme {
-  --color-navy-950: #061433;
-  --color-navy-900: #0b1f4d;
-  --color-navy-800: #142c66;
-  --color-navy-700: #1f3d80;
-  --color-navy-100: #e6ebf5;
-  --color-navy-50: #f3f6fb;
-  --color-volt-600: #0e9f5c;
-  --color-volt-500: #12b76a;
-  --color-volt-400: #32d583;
-  --color-volt-100: #d1fadf;
-  --color-volt-50: #ecfdf3;
+  --color-brand-950: #04304f;
+  --color-brand-900: #05568f;
+  --color-brand-800: #0670b4;
+  --color-brand-700: #0a7fc0;
+  --color-brand-100: #e0eff8;
+  --color-brand-50: #f2f8fc;
+  --color-teal-brand: #089695;
+  --color-leaf-700: #1d7a40;
+  --color-leaf-500: #4abc62;
+  --color-leaf-400: #6cc24a;
+  --color-leaf-100: #e3f5dc;
+  --color-leaf-50: #f1faee;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -28,7 +29,7 @@ html {
 }
 
 body {
-  @apply bg-navy-50 text-slate-900 antialiased;
+  @apply bg-brand-50 text-slate-900 antialiased;
   min-height: 100dvh;
 }
 
@@ -46,7 +47,7 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-volt-400);
+  outline: 3px solid var(--color-leaf-400);
   outline-offset: 2px;
 }
 

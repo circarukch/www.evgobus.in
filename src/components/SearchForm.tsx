@@ -18,7 +18,7 @@ type Props = {
 
 const fieldLabel = "block text-xs font-semibold uppercase tracking-wide text-slate-500";
 const fieldInput =
-  "mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-medium text-slate-900 shadow-sm transition focus:border-volt-500 focus:outline-none focus:ring-2 focus:ring-volt-400/40";
+  "mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-medium text-slate-900 shadow-sm transition focus:border-leaf-500 focus:outline-none focus:ring-2 focus:ring-leaf-400/40";
 
 /**
  * A plain GET form, so search works even before JavaScript loads (or on old
@@ -45,10 +45,10 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
   }
 
   return (
-    <form action="/search" method="get" className="rounded-3xl bg-white p-4 shadow-xl shadow-navy-900/10 ring-1 ring-slate-900/5 sm:p-6">
+    <form action="/search" method="get" className="rounded-3xl bg-white p-4 shadow-xl shadow-brand-900/10 ring-1 ring-slate-900/5 sm:p-6">
       <input type="hidden" name="mode" value={mode} />
 
-      <div role="radiogroup" aria-label="How do you want to search?" className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-navy-50 p-1">
+      <div role="radiogroup" aria-label="How do you want to search?" className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-brand-50 p-1">
         {(
           [
             ["arrive", "Reach by", "When you need to be there"],
@@ -62,12 +62,12 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
             aria-checked={mode === value}
             onClick={() => pickMode(value)}
             className={`rounded-xl px-3 py-2 text-left transition ${
-              mode === value ? "bg-navy-900 text-white shadow" : "text-navy-900 hover:bg-white"
+              mode === value ? "bg-brand-900 text-white shadow" : "text-brand-900 hover:bg-white"
             }`}
           >
             <span className="block text-sm font-bold">{label}</span>
             {!compact && (
-              <span className={`block text-xs ${mode === value ? "text-navy-100/80" : "text-slate-500"}`}>{hint}</span>
+              <span className={`block text-xs ${mode === value ? "text-brand-100/80" : "text-slate-500"}`}>{hint}</span>
             )}
           </button>
         ))}
@@ -88,7 +88,7 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
           type="button"
           onClick={swap}
           aria-label="Swap from and to"
-          className="mx-auto -my-1 grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-navy-900 shadow-sm transition hover:bg-navy-50 md:mb-1"
+          className="mx-auto -my-1 grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-brand-900 shadow-sm transition hover:bg-brand-50 md:mb-1"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5 rotate-90 md:rotate-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M7 7h13l-4-4M17 17H4l4 4" strokeLinecap="round" strokeLinejoin="round" />
@@ -126,7 +126,7 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
         <button
           type="submit"
           disabled={Boolean(sameCity)}
-          className="col-span-full mt-1 inline-flex min-h-12 items-center justify-center rounded-xl bg-volt-500 px-6 text-base font-bold text-navy-950 shadow-lg shadow-volt-500/30 transition hover:bg-volt-400 disabled:cursor-not-allowed disabled:opacity-50 md:col-span-1 md:self-end"
+          className="col-span-full mt-1 inline-flex min-h-12 items-center justify-center rounded-xl bg-leaf-500 px-6 text-base font-bold text-brand-950 shadow-lg shadow-leaf-500/30 transition hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-50 md:col-span-1 md:self-end"
         >
           {mode === "arrive" ? "Find my bus" : "Search buses"}
         </button>

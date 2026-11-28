@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "Book electric bus tickets with EVGO. Tell us when you need to arrive and we'll find the right bus. Electric travel, end to end.",
   applicationName: "EVGO Bus",
-  appleWebApp: { capable: true, title: "EVGO Bus", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "EVGO Bus", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
@@ -20,7 +20,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0b1f4d",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

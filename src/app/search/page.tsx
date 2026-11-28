@@ -39,12 +39,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6">
       <details className="group mb-5 rounded-3xl" open={!result}>
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-navy-900 px-4 py-3 text-white [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-brand-900 px-4 py-3 text-white [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="block truncate font-bold">
               {fromPlace?.label ?? "From"} → {toPlace?.label ?? "To"}
             </span>
-            <span className="block text-xs text-navy-100/80">
+            <span className="block text-xs text-brand-100/80">
               {mode === "arrive"
                 ? `Reach by ${time !== null ? formatClock(time) : "end of day"}, ${formatDay(date, "long")}`
                 : `${formatDay(date, "long")}${time !== null ? `, after ${formatClock(time)}` : ""}`}
@@ -81,7 +81,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   href={linkFor(d)}
                   aria-current={active ? "date" : undefined}
                   className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold ring-1 transition ${
-                    active ? "bg-volt-500 text-navy-950 ring-volt-500" : "bg-white text-navy-900 ring-slate-900/5 hover:bg-volt-50"
+                    active ? "bg-leaf-500 text-brand-950 ring-leaf-500" : "bg-white text-brand-900 ring-slate-900/5 hover:bg-leaf-50"
                   }`}
                 >
                   {formatDay(d)}
@@ -100,13 +100,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
           {result.options.length === 0 ? (
             <div className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-900/5">
-              <p className="font-bold text-navy-900">No buses for this search</p>
+              <p className="font-bold text-brand-900">No buses for this search</p>
               <p className="mt-1 text-sm text-slate-600">
                 {mode === "arrive"
                   ? "Try a later reach-by time, or switch to Leave on to see every bus that day."
                   : "Try another date, or search by Reach by instead."}
               </p>
-              <Link href={linkFor(addDays(date, 1))} className="mt-4 inline-block rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white">
+              <Link href={linkFor(addDays(date, 1))} className="mt-4 inline-block rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-bold text-white">
                 Try {formatDay(addDays(date, 1))}
               </Link>
             </div>
