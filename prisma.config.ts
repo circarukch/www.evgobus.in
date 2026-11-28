@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -9,6 +9,7 @@ export default defineConfig({
   },
   datasource: {
     // Migrations need a direct (unpooled) connection where the host offers one, e.g. Neon on Vercel.
-    url: process.env.DATABASE_URL_UNPOOLED ?? env("DATABASE_URL"),
+    // Optional so `prisma generate` (run at install) works before a database is connected.
+    url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? "",
   },
 });
