@@ -3,6 +3,10 @@ import type { Dict } from "./en";
 /** Telugu. Machine-drafted: have a native speaker review before launch. */
 export const te: Dict = {
   meta: { tagline: "ఎలక్ట్రిక్ ప్రయాణం, మొదటి నుండి చివరి వరకు.", allTimesIst: "అన్ని సమయాలు భారత ప్రామాణిక సమయం (IST)." },
+  footer: {
+    care: "Customer care:",
+    careSoon: "number coming soon",
+  },
   nav: {
     electric: "100% Electric Buses",
     findBooking: "బుకింగ్ వెతకండి",
