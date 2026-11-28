@@ -3,6 +3,7 @@ import { setLocaleAction } from "@/app/lang/actions";
 import { Logo } from "@/components/Logo";
 import { ENABLED_LOCALES, LOCALE_NAMES, getDict } from "@/i18n";
 import { currentUser } from "@/lib/auth";
+import { isHouseStaff } from "@/lib/operators";
 
 const SHORT: Record<string, string> = { en: "EN", te: "తె", hi: "हि" };
 
@@ -34,9 +35,14 @@ export async function SiteHeader() {
               ))}
             </form>
           )}
-          {user && (user.role === "ADMIN" || user.role === "OPERATOR") && (
+          {user && (user.role === "ADMIN" || isHouseStaff(user)) && (
             <Link href="/admin" className="rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50">
               Admin
+            </Link>
+          )}
+          {user?.role === "OPERATOR" && !isHouseStaff(user) && (
+            <Link href="/operator" className="rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50">
+              Operator
             </Link>
           )}
           {user?.role === "CONDUCTOR" && (

@@ -20,6 +20,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/passes", label: "Passes" },
     ...(admin
       ? [
+          { href: "/admin/operators", label: "Operators" },
+          { href: "/operator", label: "Operator view" },
           { href: "/admin/routes", label: "Routes & fares" },
           { href: "/admin/agents", label: "Agents & API" },
         ]

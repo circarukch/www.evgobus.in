@@ -13,6 +13,7 @@ export default async function BusesPage({ searchParams }: { searchParams: Promis
     db.bus.findMany({
       include: {
         layout: true,
+        operator: { select: { name: true } },
         trips: {
           where: { serviceDate: { gte: today }, status: { not: "CANCELLED" } },
           orderBy: { serviceDate: "asc" },
@@ -23,7 +24,7 @@ export default async function BusesPage({ searchParams }: { searchParams: Promis
       },
       orderBy: { regNo: "asc" },
     }),
-    db.seatLayout.findMany({ orderBy: { name: "asc" } }),
+    db.seatLayout.findMany({ where: { OR: [{ operatorId: null }, { operatorId: "evgo" }] }, orderBy: { name: "asc" } }),
   ]);
 
   return (
@@ -37,7 +38,9 @@ export default async function BusesPage({ searchParams }: { searchParams: Promis
             <tr key={b.id}>
               <td className={td}>
                 <b className="font-mono">{b.regNo}</b>
-                <p className="text-xs text-slate-500">{b.name}</p>
+                <p className="text-xs text-slate-500">
+                  {b.name} · {b.operator.name}
+                </p>
               </td>
               <td className={td}>{b.layout.name}</td>
               <td className={td}>

@@ -36,10 +36,14 @@ export async function getTripContext(scheduleId: string, serviceDate: string, fr
     where: { id: scheduleId },
     include: {
       layout: true,
-      route: { include: { stops: { include: { stop: true }, orderBy: { sequence: "asc" } }, fares: true } },
+      route: {
+        include: { stops: { include: { stop: true }, orderBy: { sequence: "asc" } }, fares: true, operator: true },
+      },
     },
   });
   if (!schedule || !schedule.active || !schedule.route.active) return null;
+  // Partner operators sell only once EVGO has approved them.
+  if (schedule.route.operator.status !== "ACTIVE") return null;
 
   const day = new Date(`${serviceDate}T00:00:00Z`);
   if (day < schedule.validFrom || (schedule.validTo && day > schedule.validTo)) return null;

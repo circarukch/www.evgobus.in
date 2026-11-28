@@ -4,6 +4,7 @@ import type { UserRole } from "@/generated/prisma/enums";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { istInstant } from "@/lib/time";
+import { isHouseStaff } from "@/lib/operators";
 
 export const STAFF_ROLES: UserRole[] = ["ADMIN", "OPERATOR"];
 export const isStaff = (role: UserRole) => STAFF_ROLES.includes(role);
@@ -17,6 +18,8 @@ export async function requireStaff(roles: UserRole[] = STAFF_ROLES, next = "/adm
   const user = await currentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
   if (!roles.includes(user.role)) notFound();
+  // Staff of partner bus operators use their own dashboard, not EVGO's admin.
+  if (user.role === "OPERATOR" && !isHouseStaff(user)) redirect("/operator");
   return user;
 }
 

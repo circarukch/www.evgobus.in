@@ -54,6 +54,7 @@ export function TripCard({ trip, best, t, locale, extra, women = false }: Props)
         </div>
       )}
 
+      {trip.operatorName && <p className="mb-2 text-xs font-semibold text-slate-500">Run by {trip.operatorName}</p>}
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-4">
         <div className="min-w-0">
           <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-brand-900 min-[360px]:text-xl sm:text-2xl">

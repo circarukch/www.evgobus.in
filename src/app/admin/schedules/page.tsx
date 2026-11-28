@@ -42,7 +42,7 @@ export default async function SchedulesPage({
       include: { schedules: { include: { layout: true }, orderBy: { departMinutes: "asc" } } },
       orderBy: { code: "asc" },
     }),
-    db.seatLayout.findMany({ orderBy: { name: "asc" } }),
+    db.seatLayout.findMany({ where: { OR: [{ operatorId: null }, { operatorId: "evgo" }] }, orderBy: { name: "asc" } }),
   ]);
 
   return (

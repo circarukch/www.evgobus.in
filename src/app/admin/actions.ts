@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
@@ -14,6 +15,7 @@ import { PassError, reviewPass } from "@/lib/passes";
 import { audit, boardingTime, requireAdmin, requireStaff, rupeesToPaise } from "@/lib/staff";
 import { isValidDateString, istInstant, parseTime } from "@/lib/time";
 import { errorText } from "@/i18n";
+import { HOUSE_OPERATOR_ID, VIEW_AS_COOKIE } from "@/lib/operators";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -487,10 +489,12 @@ export async function setRoleAction(form: FormData) {
   if (!phone) done(back, "Enter a 10-digit mobile number", "error");
   if (!ROLES.includes(role)) done(back, "Pick a role", "error");
   if (phone === user.phone && role !== "ADMIN") done(back, "You can't remove your own admin role", "error");
+  // Operator staff added here work for EVGO itself; partner operators are added under Operators.
+  const operatorId = role === "OPERATOR" ? HOUSE_OPERATOR_ID : null;
   const target = await db.user.upsert({
     where: { phone: phone! },
-    update: { role },
-    create: { phone: phone!, role, name: str(form, "name") || null },
+    update: { role, operatorId },
+    create: { phone: phone!, role, operatorId, name: str(form, "name") || null },
   });
   if (str(form, "name")) await db.user.update({ where: { id: target.id }, data: { name: str(form, "name") } });
   await audit(user.id, "staff.setRole", "User", target.id, { phone, role });
@@ -647,4 +651,72 @@ export async function togglePassProductAction(form: FormData) {
   await db.passProduct.update({ where: { id }, data: { active: !p.active } });
   await audit(user.id, p.active ? "passProduct.pause" : "passProduct.resume", "PassProduct", id);
   done("/admin/passes", p.active ? `${p.name} taken off sale (existing passes still work)` : `${p.name} on sale again`);
+}
+
+// ---------- Bus operators (admin only) ----------
+
+/** EVGO onboards an operator directly. Their first login number becomes the operator's owner account. */
+export async function onboardOperatorAction(form: FormData) {
+  const user = await requireAdmin();
+  const back = "/admin/operators";
+  const name = str(form, "name");
+  const phone = normalisePhone(str(form, "phone"));
+  if (!name) done(back, "Operator needs a name", "error");
+  if (!phone) done(back, "Enter the owner's 10-digit mobile number (they log in with it)", "error");
+  const existing = await db.user.findUnique({ where: { phone: phone! } });
+  if (existing && (existing.role !== "CUSTOMER" || existing.operatorId))
+    done(back, `${phone} already has a staff, agent or operator account`, "error");
+  const approve = form.get("approve") === "on";
+  const op = await db.operator.create({
+    data: {
+      name,
+      legalName: str(form, "legalName") || null,
+      contactName: str(form, "contactName") || null,
+      contactPhone: phone,
+      contactEmail: str(form, "email") || null,
+      gstin: str(form, "gstin").toUpperCase() || null,
+      city: str(form, "city") || null,
+      status: approve ? "ACTIVE" : "PENDING",
+      approvedAt: approve ? new Date() : null,
+    },
+  });
+  await db.user.upsert({
+    where: { phone: phone! },
+    update: { role: "OPERATOR", operatorId: op.id },
+    create: { phone: phone!, role: "OPERATOR", operatorId: op.id, name: str(form, "contactName") || null },
+  });
+  await audit(user.id, "operator.onboard", "Operator", op.id, { name, phone, approve });
+  done(back, `${name} added. They log in with ${phone} at /operator.${approve ? "" : " Approve them when ready."}`);
+}
+
+export async function reviewOperatorAction(form: FormData) {
+  const user = await requireAdmin();
+  const back = "/admin/operators";
+  const id = str(form, "operatorId");
+  const decision = str(form, "decision");
+  const note = str(form, "note").slice(0, 300) || null;
+  if (id === HOUSE_OPERATOR_ID && decision !== "approve") done(back, "EVGO's own fleet can't be paused here", "error");
+  const status = decision === "approve" ? "ACTIVE" : decision === "suspend" ? "SUSPENDED" : null;
+  if (!status) done(back, "Pick approve or pause", "error");
+  const op = await db.operator.update({
+    where: { id },
+    data: { status: status!, reviewNote: note, ...(status === "ACTIVE" ? { approvedAt: new Date() } : {}) },
+  });
+  await audit(user.id, `operator.${decision}`, "Operator", id, { note });
+  done(
+    back,
+    status === "ACTIVE"
+      ? `${op.name} is live: their buses now show in search`
+      : `${op.name} paused: their buses are hidden from search. Existing tickets stay valid.`,
+  );
+}
+
+/** Open an operator's dashboard as EVGO admin, to check their setup or help them. */
+export async function viewAsOperatorAction(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "operatorId");
+  const op = await db.operator.findUnique({ where: { id } });
+  if (!op) done("/admin/operators", "Operator not found", "error");
+  (await cookies()).set(VIEW_AS_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 8 * 3600 });
+  redirect("/operator");
 }
