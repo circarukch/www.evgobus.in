@@ -117,6 +117,13 @@ export default async function TripsPage() {
           </button>
         </form>
       </div>
+      <Link
+        href="/rewards"
+        className="mt-4 flex items-center justify-between rounded-2xl bg-gradient-to-r from-leaf-500 to-teal-brand p-4 font-bold text-white shadow-sm"
+      >
+        <span>EVGO Miles: {user.milesBalance.toLocaleString("en-IN")}</span>
+        <span className="text-sm font-semibold text-white/90">Rewards and referrals →</span>
+      </Link>
       <Section title={t.upcoming} items={upcoming} t={t} locale={locale} />
       <Section title={t.past} items={past} t={t} locale={locale} />
     </div>

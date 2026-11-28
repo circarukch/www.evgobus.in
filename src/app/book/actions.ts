@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { REF_COOKIE, attachReferral } from "@/lib/miles";
 import { errorText, getLocale, type ErrorCode } from "@/i18n";
 import { currentUser, normalisePhone } from "@/lib/auth";
 import { BookingError, bookingSchema, createHeldBooking } from "@/lib/booking";
@@ -47,6 +49,9 @@ export async function createBookingAction(_prev: BookState, form: FormData): Pro
     const user = await currentUser();
     const agentId = user?.role === "AGENT" && user.agentId ? user.agentId : undefined;
     const booking = await createHeldBooking(parsed.data, { agentId });
+    if (!agentId && booking.userId) {
+      await attachReferral(booking.userId, (await cookies()).get(REF_COOKIE)?.value);
+    }
     target = `/booking/${booking.pnr}?t=${booking.accessToken}`;
   } catch (e) {
     if (e instanceof BookingError) return { error: await errorText(e.code, e.vars) };

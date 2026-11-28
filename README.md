@@ -115,3 +115,11 @@ Staff log in at `/login` with their mobile number, like customers. Put the first
 ## Conductor boarding (`/conductor`)
 
 Give a crew member the conductor role under Admin → Staff. On their phone they log in, pick the trip and see the passenger list grouped by boarding point, with a boarded count. **Scan ticket QR** uses the phone camera where the browser can read QR codes (Chrome on Android, recent Safari); otherwise they type the PNR. The scan checks the ticket's secret link, the date and the bus, and warns about wrong-bus, cancelled or already-boarded tickets. Passengers can also be ticked by hand, and the trip marked departed.
+
+## EVGO Miles (`/rewards`)
+
+- Customers earn 1 mile per ₹10 of fare paid in money, credited when the ticket is confirmed. Tiers by trips in the last 12 months: Green (everyone, 1×), Silver (6+, 1.25×), Gold (15+, 1.5× and no date-change fee).
+- 1 mile = ₹1. Logged-in customers can use miles on a held booking for up to 20% of the seat fares.
+- Cancelling takes back the miles a trip earned and returns spent miles in the same share as the refund. Cash refunds cover only the part paid in money. Holds that lapse return their miles.
+- Referral links (`/r/CODE`): when a new customer's first trip is confirmed, both get 100 miles.
+- Agent bookings don't earn miles; agents earn commission instead.

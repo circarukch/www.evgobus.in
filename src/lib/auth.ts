@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import type { ErrorCode } from "@/i18n";
 import { sendOtp, smsIsLogOnly } from "@/lib/notify";
+import { REF_COOKIE, attachReferral } from "@/lib/miles";
 
 const SESSION_COOKIE = "evgo_session";
 const SESSION_DAYS = 30;
@@ -82,6 +83,7 @@ export async function verifyOtp(phone: string, code: string): Promise<{ ok: true
     update: admin ? { role: "ADMIN" } : {},
     create: { phone, role: admin ? "ADMIN" : "CUSTOMER" },
   });
+  await attachReferral(user.id, (await cookies()).get(REF_COOKIE)?.value);
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   await db.session.create({ data: { id: sha(token), userId: user.id, expiresAt } });

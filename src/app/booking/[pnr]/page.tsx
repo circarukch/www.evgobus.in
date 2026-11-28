@@ -4,7 +4,8 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { CancelPanel } from "@/components/CancelPanel";
 import { PayPanel } from "@/components/PayPanel";
-import { payFromWalletAction } from "@/app/booking/actions";
+import { applyMilesAction, payFromWalletAction } from "@/app/booking/actions";
+import { redeemLimit } from "@/lib/miles";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmt, getDict } from "@/i18n";
@@ -43,7 +44,10 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const status = booking.status;
   const isPending = status === "PENDING_PAYMENT" && booking.holdExpiresAt && booking.holdExpiresAt > new Date();
   const isConfirmed = status === "CONFIRMED";
-  const viewer = isPending && booking.agentId ? await currentUser() : null;
+  const viewer = isPending ? await currentUser() : null;
+  const fares = booking.seats.reduce((n, s) => n + s.farePaise, 0);
+  const milesOwner = viewer && !booking.agentId && viewer.id === booking.userId ? viewer : null;
+  const milesCap = milesOwner ? redeemLimit(fares, milesOwner.milesBalance + booking.milesUsed) : 0;
   const agent =
     viewer?.role === "AGENT" && viewer.agentId === booking.agentId
       ? await db.agent.findUnique({ where: { id: booking.agentId! } })
@@ -155,6 +159,14 @@ export default async function BookingPage({ params, searchParams }: Props) {
                       <td className="pt-2 text-right">{formatPaise(booking.flexiPaise)}</td>
                     </tr>
                   )}
+                  {booking.milesUsed > 0 && (
+                    <tr>
+                      <td colSpan={2} className="pt-2 text-leaf-700">
+                        EVGO Miles ({booking.milesUsed})
+                      </td>
+                      <td className="pt-2 text-right text-leaf-700">−{formatPaise(booking.milesUsed * 100)}</td>
+                    </tr>
+                  )}
                   {booking.rescheduledFromId && (
                     <tr>
                       <td colSpan={3} className="pt-2 text-xs text-slate-500">
@@ -216,6 +228,45 @@ export default async function BookingPage({ params, searchParams }: Props) {
             </button>
           </form>
         )}
+        {isPending && milesOwner && (milesCap > 0 || booking.milesUsed > 0) && (
+          <form
+            action={applyMilesAction}
+            className="grid gap-2 rounded-2xl bg-leaf-50 p-4 text-sm ring-1 ring-leaf-400/50 sm:p-5 print:hidden"
+          >
+            <input type="hidden" name="pnr" value={booking.pnr} />
+            <input type="hidden" name="t" value={t} />
+            <h2 className="font-bold text-leaf-700">EVGO Miles</h2>
+            {booking.milesUsed > 0 ? (
+              <>
+                <p className="text-slate-700">
+                  {booking.milesUsed} miles applied: {formatPaise(booking.milesUsed * 100)} off.
+                </p>
+                <button name="remove" className="justify-self-start font-semibold text-brand-800 hover:underline">
+                  Remove miles
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-slate-700">
+                  You have {milesOwner.milesBalance} miles. Use up to {milesCap} on this trip (
+                  {formatPaise(milesCap * 100)} off).
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    name="miles"
+                    type="number"
+                    min={1}
+                    max={milesCap}
+                    defaultValue={milesCap}
+                    aria-label="Miles to use"
+                    className="min-h-11 w-28 rounded-xl border-0 bg-white px-3 ring-1 ring-slate-300"
+                  />
+                  <button className="min-h-11 rounded-xl bg-leaf-700 px-4 font-bold text-white">Use miles</button>
+                </div>
+              </>
+            )}
+          </form>
+        )}
         {isPending && booking.holdExpiresAt && (
           <PayPanel
             pnr={booking.pnr}
@@ -224,6 +275,14 @@ export default async function BookingPage({ params, searchParams }: Props) {
             holdExpiresAt={booking.holdExpiresAt.toISOString()}
             testMode={paymentsTestMode()}
           />
+        )}
+        {isConfirmed && booking.milesEarned > 0 && (
+          <Link
+            href="/rewards"
+            className="block rounded-2xl bg-leaf-50 p-4 text-sm font-semibold text-leaf-700 ring-1 ring-leaf-400/50 sm:p-5 print:hidden"
+          >
+            You earned {booking.milesEarned} EVGO Miles on this trip →
+          </Link>
         )}
         {isConfirmed && (
           <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-900/5 sm:p-5 print:hidden">

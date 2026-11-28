@@ -157,13 +157,19 @@ enum UserRole {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  phone     String   @unique
-  name      String?
-  email     String?
-  role      UserRole @default(CUSTOMER)
-  agentId   String?
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  name         String?
+  email        String?
+  role         UserRole @default(CUSTOMER)
+  agentId      String?
+  /// EVGO Miles: 1 mile = ₹1 off a future fare.
+  milesBalance Int      @default(0)
+  referralCode String?  @unique
+  referredById String?
+  createdAt    DateTime @default(now())
+
+  miles MilesLedger[]
 
   agent Agent? @relation(fields: [agentId], references: [id])
 
@@ -217,6 +223,11 @@ model Booking {
   agentCommissionPaise Int           @default(0)
   /// The partner's own reference, unique per agent, so a retried API call can't book twice.
   partnerRef           String?
+  /// Miles spent on this booking (₹1 each) and earned by it.
+  milesUsed            Int           @default(0)
+  milesEarned          Int           @default(0)
+  /// True once spent miles have been given back (cancelled or lapsed).
+  milesReturned        Boolean       @default(false)
   agent                Agent?        @relation(fields: [agentId], references: [id])
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
@@ -409,4 +420,29 @@ model ApiKey {
   createdAt  DateTime  @default(now())
 
   agent Agent @relation(fields: [agentId], references: [id])
+}
+
+enum MilesKind {
+  EARN
+  REDEEM
+  RETURN
+  REVERSE
+  REFERRAL
+  ADJUSTMENT
+}
+
+model MilesLedger {
+  id           String    @id @default(cuid())
+  userId       String
+  kind         MilesKind
+  miles        Int
+  balanceAfter Int
+  bookingId    String?
+  note         String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([bookingId, kind])
 }

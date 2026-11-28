@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ErrorCode } from "@/i18n";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { earnForBooking, settleMilesOnCancel } from "@/lib/miles";
 import { refundToWallet } from "@/lib/wallet";
 import { background } from "@/lib/background";
 import { sendBookingCancelled, sendBookingConfirmed } from "@/lib/notify";
@@ -249,6 +250,7 @@ export async function confirmPaidBooking(opts: {
 
   if (outcome === "confirmed") {
     background(async () => {
+      await earnForBooking(opts.bookingId);
       await sendBookingConfirmed(opts.bookingId);
       const b = await db.booking.findUniqueOrThrow({ where: { id: opts.bookingId } });
       if (b.rescheduledFromId) await notifyWaitlist(b.rescheduledFromId);
@@ -323,15 +325,17 @@ export async function cancelBooking(bookingId: string, boardAt: Date, opts: Canc
       where: { id: bookingId },
       data: { status: "CANCELLED", cancelledAt: new Date(), holdExpiresAt: null },
     });
+    await db.$transaction((tx) => settleMilesOnCancel(tx, bookingId, 1));
     if (tellWaitlist) background(() => notifyWaitlist(bookingId));
     return { refundPaise: 0 };
   }
   if (booking.status !== "CONFIRMED") throw new BookingError("cantCancel");
   if (!opts.force && boardAt.getTime() <= Date.now()) throw new BookingError("departed");
 
-  const refundPaise = opts.full
-    ? refundableBase(booking.seats) + booking.flexiPaise
-    : Math.floor((refundableBase(booking.seats) * refundPolicy(boardAt).percent) / 100);
+  // Fares paid with miles come back as miles, not money.
+  const cashFares = Math.max(0, refundableBase(booking.seats) - booking.milesUsed * 100);
+  const share = opts.full ? 1 : refundPolicy(boardAt).percent / 100;
+  const refundPaise = opts.full ? cashFares + booking.flexiPaise : Math.floor(cashFares * share);
 
   await db.$transaction(async (tx) => {
     await tx.booking.update({
@@ -340,6 +344,7 @@ export async function cancelBooking(bookingId: string, boardAt: Date, opts: Canc
     });
     // Agent wallet bookings are refunded to the wallet, not to a card.
     if (booking.walletPaid) await refundToWallet(tx, booking, refundPaise, refundableBase(booking.seats));
+    await settleMilesOnCancel(tx, bookingId, share);
   });
 
   if (refundPaise > 0 && !booking.walletPaid && razorpayConfigured()) {

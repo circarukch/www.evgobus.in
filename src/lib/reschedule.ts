@@ -3,6 +3,7 @@ import { BookingError, confirmPaidBooking, createHeldBooking, type getBookingFor
 import { ticketStops } from "@/lib/ticket";
 import { getTripContext, seatCodes } from "@/lib/trips";
 import { isoWeekday } from "@/lib/time";
+import { tierFor } from "@/lib/miles";
 
 type CustomerBooking = NonNullable<Awaited<ReturnType<typeof getBookingForCustomer>>>;
 
@@ -18,10 +19,11 @@ export function canChangeDate(booking: CustomerBooking) {
 }
 
 /** What the customer pays to move: free once with Flexi, else a fee plus any fare increase. */
-export function changeCharge(booking: CustomerBooking, newFarePaise: number) {
+export function changeCharge(booking: CustomerBooking, newFarePaise: number, gold = false) {
   const seats = booking.seats.length;
   const fareUp = booking.seats.reduce((sum, s) => sum + Math.max(0, newFarePaise - s.farePaise), 0);
-  const fee = booking.flexi ? 0 : CHANGE_FEE_PAISE_PER_SEAT * seats;
+  // Flexi and Gold-tier customers change for free (fare difference still applies).
+  const fee = booking.flexi || gold ? 0 : CHANGE_FEE_PAISE_PER_SEAT * seats;
   return { fee, fareUp, total: fee + fareUp };
 }
 
@@ -32,6 +34,7 @@ export async function changeOptions(booking: CustomerBooking, date: string) {
     where: { routeId: booking.trip.schedule.routeId, active: true },
     orderBy: { departMinutes: "asc" },
   });
+  const gold = !booking.agentId && (await tierFor(booking.userId)).name === "Gold";
   const out = [];
   for (const sch of schedules) {
     if (!sch.daysOfWeek.includes(isoWeekday(date))) continue;
@@ -41,7 +44,7 @@ export async function changeOptions(booking: CustomerBooking, date: string) {
     const free = ctx.seatCount - ctx.taken.length;
     if (free < booking.seats.length) continue;
     const sameSeats = booking.seats.every((s) => !ctx.taken.includes(s.seatCode));
-    out.push({ ctx, free, sameSeats, charge: changeCharge(booking, ctx.farePaise) });
+    out.push({ ctx, free, sameSeats, charge: changeCharge(booking, ctx.farePaise, gold) });
   }
   return out;
 }
@@ -83,7 +86,8 @@ export async function changeDate(booking: CustomerBooking, scheduleId: string, d
   const assigned = keep ? booking.seats.map((s) => s.seatCode) : free.slice(0, booking.seats.length);
   if (assigned.length < booking.seats.length) throw new BookingError("notEnoughSeats");
 
-  const charge = changeCharge(booking, ctx.farePaise);
+  const gold = !booking.agentId && (await tierFor(booking.userId)).name === "Gold";
+  const charge = changeCharge(booking, ctx.farePaise, gold);
   const next = await createHeldBooking(
     {
       scheduleId,

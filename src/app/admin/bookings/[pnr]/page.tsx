@@ -123,6 +123,10 @@ export default async function StaffBookingPage({ params, searchParams }: Props) 
               <dd className="tabular-nums">{formatPaise(fares)}</dd>
               <dt className="text-slate-500">Flexi</dt>
               <dd className="tabular-nums">{b.flexi ? formatPaise(b.flexiPaise) : "No"}</dd>
+              <dt className="text-slate-500">Miles used / earned</dt>
+              <dd className="tabular-nums">
+                {b.milesUsed} / {b.milesEarned}
+              </dd>
               <dt className="text-slate-500">Refunded</dt>
               <dd className="tabular-nums">{b.refundPaise != null ? formatPaise(b.refundPaise) : "—"}</dd>
             </dl>

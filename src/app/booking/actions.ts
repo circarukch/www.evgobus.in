@@ -8,6 +8,7 @@ import { errorText } from "@/i18n";
 import { db } from "@/lib/db";
 import { currentUser } from "@/lib/auth";
 import { payFromWallet } from "@/lib/wallet";
+import { applyMiles } from "@/lib/miles";
 import { formatPaise } from "@/lib/money";
 import { BookingError, cancelBooking, confirmPaidBooking, getBookingForCustomer } from "@/lib/booking";
 import {
@@ -64,7 +65,9 @@ export async function startPayment(pnr: string, token: string): Promise<StartPay
   }
 
   // Reuse an open order so retrying checkout doesn't create duplicates.
-  let payment = booking.payments.find((p) => p.status === "CREATED" && p.provider === "razorpay");
+  let payment = booking.payments.find(
+    (p) => p.status === "CREATED" && p.provider === "razorpay" && p.amountPaise === booking.totalPaise,
+  );
   if (!payment) {
     const order = await createOrder(booking.totalPaise, booking.pnr, { pnr: booking.pnr, bookingId: booking.id });
     payment = await db.payment.create({
@@ -169,4 +172,23 @@ export async function payFromWalletAction(form: FormData) {
   }
   revalidatePath(`/booking/${pnr}`);
   redirect(error ? `${back}&walletError=${encodeURIComponent(error)}` : back);
+}
+
+/** The logged-in customer spends (or changes) EVGO Miles on a held booking. */
+export async function applyMilesAction(form: FormData) {
+  const pnr = String(form.get("pnr") ?? "");
+  const token = String(form.get("t") ?? "");
+  const back = `/booking/${pnr}?t=${encodeURIComponent(token)}`;
+  const user = await currentUser();
+  const booking = await getBookingForCustomer(pnr, token);
+  if (booking && user && booking.userId === user.id) {
+    const miles = form.get("remove") !== null ? 0 : Number(form.get("miles") ?? 0);
+    try {
+      await applyMiles(booking.id, user.id, Number.isFinite(miles) ? miles : 0);
+    } catch (e) {
+      console.error("[miles]", e);
+    }
+  }
+  revalidatePath(`/booking/${pnr}`);
+  redirect(back);
 }
