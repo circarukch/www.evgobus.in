@@ -89,3 +89,18 @@ For going live, remove the three test flags, set `SITE_URL=https://www.evgobus.i
 ## Languages
 
 The site is English only for launch. Telugu and Hindi dictionaries (`src/i18n/te.ts`, `hi.ts`, machine-drafted, need native review) are kept in the code; add them to `ENABLED_LOCALES` in `src/i18n/index.ts` to bring back the language switcher.
+
+## Admin and operator dashboard (`/admin`)
+
+Staff log in at `/login` with their mobile number, like customers. Put the first admin's number in `ADMIN_PHONES` (comma separated); that number becomes an admin at its next login. Admins add operators and conductors under **Staff**.
+
+| Area | Admin | Operator |
+| --- | --- | --- |
+| Overview: today's sales, next 7 days' load, buses still to assign | ✓ | ✓ |
+| Trips by date: assign a bus, cancel a trip (full refunds and messages to every passenger), put back on sale | ✓ | ✓ |
+| Bookings: search by PNR, phone, name or email; passenger list per trip; resend ticket; cancel by policy or with a full refund | ✓ | ✓ |
+| Schedules: add departures, days of the week, end dates, pause or resume | ✓ | ✓ |
+| Buses: add, take off road | ✓ | ✓ |
+| Reports by date range, with bookings and passenger CSV downloads | ✓ | ✓ |
+| Routes and fares: timetable, boarding and dropping points, fare chart, ₹/km recalculation, new stops and routes | ✓ | |
+| Staff roles and the audit log of every staff action | ✓ | |

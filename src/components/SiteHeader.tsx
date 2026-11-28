@@ -35,6 +35,11 @@ export async function SiteHeader() {
               ))}
             </form>
           )}
+          {user && (user.role === "ADMIN" || user.role === "OPERATOR") && (
+            <Link href="/admin" className="rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50">
+              Admin
+            </Link>
+          )}
           <Link href="/manage" className="hidden rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50 md:inline">
             {t.nav.findBooking}
           </Link>

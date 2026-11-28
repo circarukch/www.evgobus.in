@@ -96,7 +96,7 @@ async function takenSeats(
  * Find or create the dated trip row. Two first bookings for the same bus can
  * race here, so a lost insert falls back to reading the winner's row.
  */
-async function ensureTrip(scheduleId: string, serviceDate: Date, departAt: Date) {
+export async function ensureTrip(scheduleId: string, serviceDate: Date, departAt: Date) {
   const where = { scheduleId_serviceDate: { scheduleId, serviceDate } };
   const existing = await db.trip.findUnique({ where, select: { id: true } });
   if (existing) return existing.id;
@@ -295,21 +295,33 @@ async function chainPayments(bookingId: string) {
   return payments;
 }
 
-export async function cancelBooking(bookingId: string, boardAt: Date) {
+export type CancelOptions = {
+  /** Staff: refund every seat fare plus Flexi, whatever the timing. */
+  full?: boolean;
+  /** Staff: allow after the boarding time (e.g. a breakdown). */
+  force?: boolean;
+  /** Tell the waitlist that seats freed up. Off when the whole trip is cancelled. */
+  notifyWaitlist?: boolean;
+  reason?: string;
+};
+
+export async function cancelBooking(bookingId: string, boardAt: Date, opts: CancelOptions = {}) {
+  const tellWaitlist = opts.notifyWaitlist ?? true;
   const booking = await db.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { seats: true } });
   if (booking.status === "PENDING_PAYMENT") {
     await db.booking.update({
       where: { id: bookingId },
       data: { status: "CANCELLED", cancelledAt: new Date(), holdExpiresAt: null },
     });
-    background(() => notifyWaitlist(bookingId));
+    if (tellWaitlist) background(() => notifyWaitlist(bookingId));
     return { refundPaise: 0 };
   }
   if (booking.status !== "CONFIRMED") throw new BookingError("cantCancel");
-  if (boardAt.getTime() <= Date.now()) throw new BookingError("departed");
+  if (!opts.force && boardAt.getTime() <= Date.now()) throw new BookingError("departed");
 
-  const { percent } = refundPolicy(boardAt);
-  const refundPaise = Math.floor((refundableBase(booking.seats) * percent) / 100);
+  const refundPaise = opts.full
+    ? refundableBase(booking.seats) + booking.flexiPaise
+    : Math.floor((refundableBase(booking.seats) * refundPolicy(boardAt).percent) / 100);
 
   await db.booking.update({
     where: { id: bookingId },
@@ -323,7 +335,7 @@ export async function cancelBooking(bookingId: string, boardAt: Date) {
       const amount = Math.min(remaining, payment.amountPaise);
       const refund = await refundPayment(payment.providerPaymentId, amount, {
         pnr: booking.pnr,
-        reason: "customer cancellation",
+        reason: opts.reason ?? "customer cancellation",
       });
       await db.payment.update({ where: { id: payment.id }, data: { status: "REFUNDED", providerRefundId: refund.id } });
       remaining -= amount;
@@ -332,7 +344,7 @@ export async function cancelBooking(bookingId: string, boardAt: Date) {
 
   background(async () => {
     await sendBookingCancelled(bookingId);
-    await notifyWaitlist(bookingId);
+    if (tellWaitlist) await notifyWaitlist(bookingId);
   });
   return { refundPaise };
 }

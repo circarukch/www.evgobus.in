@@ -20,6 +20,15 @@ function secret() {
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const otpHash = (phone: string, code: string) => sha(`${secret()}:${phone}:${code}`);
 
+export function adminPhones() {
+  return new Set(
+    (process.env.ADMIN_PHONES ?? "")
+      .split(",")
+      .map((p) => normalisePhone(p))
+      .filter((p): p is string => p !== null),
+  );
+}
+
 export function normalisePhone(input: string) {
   const digits = input.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
@@ -66,7 +75,13 @@ export async function verifyOtp(phone: string, code: string): Promise<{ ok: true
   }
   await db.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
 
-  const user = await db.user.upsert({ where: { phone }, update: {}, create: { phone } });
+  // Phones listed in ADMIN_PHONES become admins at login (bootstraps the first staff account).
+  const admin = adminPhones().has(phone);
+  const user = await db.user.upsert({
+    where: { phone },
+    update: admin ? { role: "ADMIN" } : {},
+    create: { phone, role: admin ? "ADMIN" : "CUSTOMER" },
+  });
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   await db.session.create({ data: { id: sha(token), userId: user.id, expiresAt } });

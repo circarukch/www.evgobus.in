@@ -73,3 +73,8 @@ export function formatClock(minutes: number): string {
   const m = minutes % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
+
+/** Milliseconds from now until `at` (negative once it has passed). */
+export function msUntil(at: Date): number {
+  return at.getTime() - Date.now();
+}
