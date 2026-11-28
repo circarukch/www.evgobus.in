@@ -72,3 +72,16 @@ Refund policy (in `src/lib/booking.ts`): 90% back 24 hours or more before depart
 `prisma/seed.ts` holds the stops, timings and fares. Edit them to match the live timetable
 and fare chart and re-run `npm run db:seed` (it is safe to re-run). From step 3 the admin
 panel will manage this instead.
+
+## Demo on Vercel (test mode, dummy data)
+
+1. Go to https://vercel.com/new and import `circarukch/www.evgobus.in`.
+2. Before clicking Deploy, add these environment variables:
+   - `AUTH_SECRET`: any long random string
+   - `PAYMENTS_TEST_MODE` = `true` (no money moves; leave Razorpay keys empty)
+   - `OTP_TEST_MODE` = `true` (login code is shown on screen while no SMS provider is set)
+   - `SEED_DEMO` = `true` (loads the sample Guntur ⇄ Hyderabad timetable)
+3. In the project, open **Storage → Create Database → Neon (Postgres)** and connect it to all environments. This sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+4. Redeploy. The `vercel-build` script runs migrations, seeds when `SEED_DEMO=true`, and builds. Every branch push gets its own preview URL.
+
+For going live, remove the three test flags, set `SITE_URL=https://www.evgobus.in`, and add the Razorpay and MSG91 keys.

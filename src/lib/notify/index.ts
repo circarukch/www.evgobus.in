@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import { dictFor, type Locale } from "@/i18n";
 import { fmt } from "@/i18n/fmt";
 import { db } from "@/lib/db";
@@ -5,8 +6,6 @@ import { formatPaise } from "@/lib/money";
 import { formatDay, formatTime, istDateString, istInstant } from "@/lib/time";
 import { msg91Provider } from "./msg91";
 import { logProvider, type Channel, type OutgoingMessage, type Provider } from "./provider";
-
-const siteUrl = () => process.env.SITE_URL ?? "https://www.evgobus.in";
 
 /** MSG91 when its key is set, otherwise messages only go to the server log. */
 export function activeProvider(): Provider {

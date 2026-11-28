@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -40,8 +41,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const isPending = status === "PENDING_PAYMENT" && booking.holdExpiresAt && booking.holdExpiresAt > new Date();
   const isConfirmed = status === "CONFIRMED";
   const departed = board.at <= new Date();
-  const siteUrl = process.env.SITE_URL ?? "https://www.evgobus.in";
-  const ticketUrl = `${siteUrl}/booking/${booking.pnr}?t=${t}`;
+  const site = siteUrl();
+  const ticketUrl = `${site}/booking/${booking.pnr}?t=${t}`;
   const qrSvg = isConfirmed
     ? await QRCode.toString(ticketUrl, {
         type: "svg",

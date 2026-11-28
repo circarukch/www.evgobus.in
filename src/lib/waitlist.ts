@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import { db } from "@/lib/db";
 import { sendWaitlistOpen } from "@/lib/notify";
 import { activeSeatFilter } from "@/lib/trips";
@@ -69,7 +70,7 @@ export async function notifyWaitlist(freedBookingId: string) {
     const drop = stop(w.toSeq);
     const boardAt = istInstant(date, trip.schedule.departMinutes + board.offsetMinutes);
     if (boardAt <= new Date()) continue;
-    const site = process.env.SITE_URL ?? "https://www.evgobus.in";
+    const site = siteUrl();
     await sendWaitlistOpen(
       w.phone,
       {
