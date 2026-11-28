@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DatePicker } from "@/components/DatePicker";
+import { TimePicker } from "@/components/TimePicker";
 import { fmt } from "@/i18n/fmt";
 import { useI18n } from "@/i18n/client";
 import type { Place } from "@/lib/search";
@@ -59,6 +60,8 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
   const [date, setDate] = useState(initial.date);
   const [ret, setRet] = useState(initial.ret || addOneDay(initial.date));
   const [time, setTime] = useState(initial.time || "09:00");
+  // Opens the time picker straight after the customer chooses Reach by / Leave after.
+  const [timeChosen, setTimeChosen] = useState(false);
   const [women, setWomen] = useState(Boolean(initial.women));
   const [summaries, setSummaries] = useState<Record<string, DateSummary>>({});
 
@@ -283,7 +286,10 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
                           name="mode"
                           value={value}
                           checked={timeMode === value}
-                          onChange={() => setTimeMode(value)}
+                          onChange={() => {
+                            setTimeMode(value);
+                            setTimeChosen(true);
+                          }}
                           className="sr-only"
                         />
                         {label}
@@ -291,15 +297,13 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
                     ))}
                   </div>
                   {timeMode !== "any" && (
-                    <input
-                      type="time"
+                    <TimePicker
+                      key={timeMode}
                       name="time"
-                      step={900}
-                      required
+                      label={timeMode === "arrive" ? t.search.reachByAt : t.search.leaveAfterAt}
                       value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                      aria-label={timeMode === "arrive" ? t.search.reachByAt : t.search.leaveAfterAt}
-                      className="block w-32 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-base font-medium text-slate-900 shadow-sm focus:border-leaf-500 focus:outline-none focus:ring-2 focus:ring-leaf-400/40"
+                      onChange={setTime}
+                      openOnMount={timeChosen}
                     />
                   )}
                 </div>
