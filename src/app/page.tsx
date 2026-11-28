@@ -34,7 +34,14 @@ export default async function Home() {
         <SearchForm
           places={places}
           minDate={today}
-          initial={{ from: "city:Guntur", to: "city:Hyderabad", date: tomorrow, mode: "arrive", time: "09:00" }}
+          initial={{
+            from: "city:Guntur",
+            to: "city:Hyderabad",
+            date: tomorrow,
+            trip: "oneway",
+            timeMode: "any",
+            time: "",
+          }}
         />
       </section>
 
@@ -49,7 +56,7 @@ export default async function Home() {
           ].map(([from, to, label]) => (
             <Link
               key={label}
-              href={`/search?${new URLSearchParams({ from, to, date: tomorrow, mode: "depart" })}`}
+              href={`/search?${new URLSearchParams({ from, to, date: tomorrow })}`}
               className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-900 shadow-sm ring-1 ring-slate-900/5 transition hover:bg-leaf-50 hover:ring-leaf-500/40"
             >
               {label}

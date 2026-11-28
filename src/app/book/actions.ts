@@ -8,6 +8,7 @@ import { currentUser, normalisePhone } from "@/lib/auth";
 import { BookingError, bookingSchema, createHeldBooking } from "@/lib/booking";
 import { getTripContext } from "@/lib/trips";
 import { joinWaitlist } from "@/lib/waitlist";
+import { isValidDateString } from "@/lib/time";
 
 export type BookState = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -53,6 +54,9 @@ export async function createBookingAction(_prev: BookState, form: FormData): Pro
       await attachReferral(booking.userId, (await cookies()).get(REF_COOKIE)?.value);
     }
     target = `/booking/${booking.pnr}?t=${booking.accessToken}`;
+    // Round trip: the ticket page offers the return leg once this one is booked.
+    const ret = String(form.get("ret") ?? "");
+    if (isValidDateString(ret) && ret >= parsed.data.serviceDate) target += `&ret=${ret}`;
   } catch (e) {
     if (e instanceof BookingError) return { error: await errorText(e.code, e.vars) };
     console.error("createBooking failed", e);

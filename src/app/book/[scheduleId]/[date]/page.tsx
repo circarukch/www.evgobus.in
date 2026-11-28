@@ -7,19 +7,19 @@ import { fmt, getDict } from "@/i18n";
 import { currentUser } from "@/lib/auth";
 import { FLEXI_PAISE_PER_SEAT } from "@/lib/booking";
 import { MAX_SEATS_PER_BOOKING, getTripContext } from "@/lib/trips";
-import { formatDay, formatDuration, formatTime, istDateString } from "@/lib/time";
+import { formatDay, formatDuration, formatTime, istDateString, isValidDateString } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Choose seats" };
 
 type Props = {
   params: Promise<{ scheduleId: string; date: string }>;
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; ret?: string }>;
 };
 
 export default async function BookPage({ params, searchParams }: Props) {
   const { scheduleId, date } = await params;
-  const { from, to } = await searchParams;
+  const { from, to, ret } = await searchParams;
   const ctx = await getTripContext(scheduleId, date, from, to);
   if (!ctx) notFound();
   const [user, { t, locale }] = await Promise.all([currentUser(), getDict()]);
@@ -99,6 +99,7 @@ export default async function BookPage({ params, searchParams }: Props) {
           flexiPaise={FLEXI_PAISE_PER_SEAT}
           phone={user?.phone}
           email={user?.email}
+          ret={isValidDateString(ret) && ret >= date ? ret : undefined}
         />
       </div>
     </div>
