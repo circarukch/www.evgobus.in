@@ -1,0 +1,51 @@
+{
+  "name": "www.evgobus.in",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "postinstall": "prisma generate",
+    "check:race": "tsx scripts/race-check.ts",
+    "format": "prettier --write .",
+    "vercel-build": "node scripts/check-env.mjs && prisma generate && prisma migrate deploy && if [ \"$SEED_DEMO\" = \"true\" ]; then tsx prisma/seed.ts; fi && next build"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "prisma": "^7.10.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "dotenv": "^18.0.10",
+    "eslint": "^9",
+    "eslint-config-next": "^16.4.6",
+    "prettier": "^3.10.1",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}
