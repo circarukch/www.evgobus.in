@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Choose seats" };
 
 type Props = {
   params: Promise<{ scheduleId: string; date: string }>;
-  searchParams: Promise<{ from?: string; to?: string; ret?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; ret?: string; women?: string }>;
 };
 
 export default async function BookPage({ params, searchParams }: Props) {
   const { scheduleId, date } = await params;
-  const { from, to, ret } = await searchParams;
+  const { from, to, ret, women } = await searchParams;
   const ctx = await getTripContext(scheduleId, date, from, to);
   if (!ctx) notFound();
   const [user, { t, locale }] = await Promise.all([currentUser(), getDict()]);
@@ -89,6 +89,8 @@ export default async function BookPage({ params, searchParams }: Props) {
           serviceDate={date}
           seatMap={ctx.seatMap}
           taken={ctx.taken}
+          takenGender={ctx.takenGender}
+          women={women === "1"}
           farePaise={ctx.farePaise}
           maxSeats={MAX_SEATS_PER_BOOKING}
           board={opt(ctx.board)}

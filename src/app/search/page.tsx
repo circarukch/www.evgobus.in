@@ -24,6 +24,8 @@ type Params = {
   leg?: string;
   /** Round trip, return leg: the onward booking's PNR, for display. */
   onward?: string;
+  /** "1": women travelling mode. */
+  women?: string;
 };
 
 export const metadata: Metadata = { title: "Search buses" };
@@ -47,6 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const returnLeg = params.trip === "round" && params.leg === "return";
   const ret = params.trip === "round" && !returnLeg && isValidDateString(params.ret) ? params.ret : null;
   const roundTrip = returnLeg || ret !== null;
+  const women = params.women === "1";
   const onwardPnr = returnLeg && params.onward && /^[A-Z0-9]{4,12}$/.test(params.onward) ? params.onward : null;
   const from = parsePlace(params.from);
   const to = parsePlace(params.to);
@@ -67,9 +70,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       ...(time !== null ? { time: formatClock(time) } : {}),
       ...(ret ? { trip: "round", ret: ret < d ? d : ret } : {}),
       ...(returnLeg ? { trip: "round", leg: "return", ...(onwardPnr ? { onward: onwardPnr } : {}) } : {}),
+      ...(women ? { women: "1" } : {}),
     })}`;
   // Onward leg of a round trip: the seat page carries the return date through to the ticket.
-  const bookExtra = ret && ret >= date ? { ret } : undefined;
+  const bookExtra = {
+    ...(ret && ret >= date ? { ret } : {}),
+    ...(women ? { women: "1" } : {}),
+  };
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6">
@@ -108,6 +115,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               ret: ret ?? undefined,
               timeMode,
               time: time !== null ? formatClock(time) : "",
+              women,
             }}
           />
         </div>
@@ -221,6 +229,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   t={t.trip}
                   locale={locale}
                   extra={bookExtra}
+                  women={women}
                 />
               ))}
             </div>

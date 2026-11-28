@@ -76,6 +76,8 @@ export type TripOption = {
   farePaise: number | null;
   seatsLeft: number;
   seatCount: number;
+  /** Seats on this leg booked by women, for the women-travelling view. */
+  womenOnBoard: number;
   cancelled: boolean;
   /** Arrive mode: minutes between reaching and the customer's deadline. */
   bufferMinutes: number | null;
@@ -161,6 +163,7 @@ export async function searchTrips(input: SearchInput): Promise<SearchResult> {
           hubs,
           farePaise: fare?.amountPaise ?? null,
           seatsLeft: schedule.layout.seatCount,
+          womenOnBoard: 0,
           seatCount: schedule.layout.seatCount,
           cancelled: false,
           bufferMinutes: null,
@@ -237,7 +240,7 @@ async function applyInventory(options: (TripOption & { fromSeq: number; toSeq: n
             OR: [{ status: "CONFIRMED" }, { status: "PENDING_PAYMENT", holdExpiresAt: { gt: new Date() } }],
           },
         },
-        select: { seatCode: true, fromSeq: true, toSeq: true },
+        select: { seatCode: true, fromSeq: true, toSeq: true, passengerGender: true },
       },
     },
   });
@@ -249,8 +252,10 @@ async function applyInventory(options: (TripOption & { fromSeq: number; toSeq: n
     if (!trip) continue;
     if (trip.status === "CANCELLED") o.cancelled = true;
     // A seat is taken for this customer if any sold segment overlaps theirs.
-    const taken = new Set(trip.seats.filter((s) => s.fromSeq < o.toSeq && o.fromSeq < s.toSeq).map((s) => s.seatCode));
+    const overlapping = trip.seats.filter((s) => s.fromSeq < o.toSeq && o.fromSeq < s.toSeq);
+    const taken = new Set(overlapping.map((s) => s.seatCode));
     o.seatsLeft = Math.max(0, o.seatCount - taken.size);
+    o.womenOnBoard = new Set(overlapping.filter((s) => s.passengerGender === "F").map((s) => s.seatCode)).size;
   }
 }
 
