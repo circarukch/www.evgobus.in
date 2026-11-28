@@ -72,7 +72,7 @@ export const en = {
     oneWay: "One Way",
     roundTrip: "Round Trip",
     pass: "Pass",
-    departOn: "Depart",
+    departOn: "Date of Journey",
     returnOn: "Return",
     timeLabel: "Time Match",
     anyTime: "Any time",
