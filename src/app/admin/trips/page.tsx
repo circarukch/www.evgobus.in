@@ -71,6 +71,14 @@ export default async function TripsPage({ searchParams }: { searchParams: SP }) 
                       Passenger list
                     </Link>
                   )}
+                  {x.trip && !cancelled && (
+                    <Link
+                      href={`/conductor/${x.trip.id}`}
+                      className="text-sm font-semibold text-brand-800 hover:underline"
+                    >
+                      Boarding
+                    </Link>
+                  )}
                 </div>
               </div>
               {cancelled && x.trip?.note && <p className="mt-2 text-sm text-red-700">Reason: {x.trip.note}</p>}

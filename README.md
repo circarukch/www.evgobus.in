@@ -111,3 +111,7 @@ Staff log in at `/login` with their mobile number, like customers. Put the first
 - Agents log in with their mobile number, book through the normal site and choose **Pay from wallet**. Their dashboard at `/agent` shows balance, bookings, commission and the statement.
 - Cancellations of wallet bookings refund to the wallet, less the matching share of commission. Trips cancelled by EVGO refund in full.
 - **Partner API** (`/api/v1`, guide at `/developers`): agents create API keys in their dashboard (stored hashed, shown once). Search (including arrive-by), seat maps, book and pay from wallet in one call with an idempotent `reference`, fetch and cancel bookings, check the wallet.
+
+## Conductor boarding (`/conductor`)
+
+Give a crew member the conductor role under Admin → Staff. On their phone they log in, pick the trip and see the passenger list grouped by boarding point, with a boarded count. **Scan ticket QR** uses the phone camera where the browser can read QR codes (Chrome on Android, recent Safari); otherwise they type the PNR. The scan checks the ticket's secret link, the date and the bus, and warns about wrong-bus, cancelled or already-boarded tickets. Passengers can also be ticked by hand, and the trip marked departed.

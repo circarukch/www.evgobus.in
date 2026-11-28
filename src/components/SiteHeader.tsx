@@ -40,6 +40,11 @@ export async function SiteHeader() {
               Admin
             </Link>
           )}
+          {user?.role === "CONDUCTOR" && (
+            <Link href="/conductor" className="rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50">
+              Boarding
+            </Link>
+          )}
           {user?.role === "AGENT" && (
             <Link href="/agent" className="rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50">
               Agent

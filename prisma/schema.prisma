@@ -234,7 +234,7 @@ model Booking {
 /// One seat on one booking. fromSeq/toSeq let a seat be resold for
 /// non-overlapping segments (Guntur-Vijayawada and Vijayawada-Hyderabad).
 model BookingSeat {
-  id              String @id @default(cuid())
+  id              String    @id @default(cuid())
   bookingId       String
   tripId          String
   seatCode        String
@@ -244,6 +244,9 @@ model BookingSeat {
   passengerAge    Int
   passengerGender String
   farePaise       Int
+  /// Set by the conductor when the passenger gets on.
+  boardedAt       DateTime?
+  boardedById     String?
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   trip    Trip    @relation(fields: [tripId], references: [id])

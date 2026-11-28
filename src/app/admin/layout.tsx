@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: "/admin/agents", label: "Agents & API" },
         ]
       : []),
+    { href: "/conductor", label: "Boarding" },
     { href: "/admin/reports", label: "Reports" },
     ...(admin
       ? [

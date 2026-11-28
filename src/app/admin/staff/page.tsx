@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: "Staff" };
 const ROLE_HELP = [
   ["ADMIN", "Everything, including routes, fares and staff"],
   ["OPERATOR", "Trips, bookings, refunds, schedules, buses, reports"],
-  ["CONDUCTOR", "Passenger list and QR boarding for assigned trips (coming next)"],
-  ["CUSTOMER", "No staff access"],
+  ["CONDUCTOR", "Passenger list and QR ticket scanning at /conductor"],
+  ["CUSTOMER", "No staff access (agents are managed under Agents & API)"],
 ];
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
