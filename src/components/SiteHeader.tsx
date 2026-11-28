@@ -49,9 +49,6 @@ export async function SiteHeader() {
               Agent
             </Link>
           )}
-          <Link href="/manage" className="hidden rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50 md:inline">
-            {t.nav.findBooking}
-          </Link>
           <Link
             href={user ? "/trips" : "/login"}
             className="whitespace-nowrap rounded-lg bg-brand-50 px-2.5 py-1.5 text-brand-900 hover:bg-brand-100"
