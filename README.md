@@ -7,6 +7,8 @@ Built mobile-first so it works on phones, foldables, tablets and desktops, and i
 Chrome, Edge, Firefox, Comet and other Chromium browsers. Search uses a plain HTML form, so
 it works even before JavaScript loads.
 
+Demo (sample data, test payments): https://wwwevgobusin.vercel.app
+
 ## What's here
 
 | Area                                                                                                                                 | Status  |
