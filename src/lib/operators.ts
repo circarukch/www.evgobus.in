@@ -10,6 +10,15 @@ export const HOUSE_OPERATOR_ID = "evgo";
 /** Cookie an EVGO admin sets to look at (and help with) another operator's dashboard. */
 export const VIEW_AS_COOKIE = "evgo_view_operator";
 
+/** Where each kind of account lands after logging in on the shared web interface. */
+export function homeFor(user: { role: string; operatorId: string | null }) {
+  if (user.role === "ADMIN" || isHouseStaff(user)) return "/admin";
+  if (user.role === "OPERATOR") return "/operator";
+  if (user.role === "AGENT") return "/agent";
+  if (user.role === "CONDUCTOR") return "/conductor";
+  return "/trips";
+}
+
 /** Routes customers can see and buy: switched on, and run by an approved operator. */
 export const liveRouteWhere = { active: true, operator: { status: "ACTIVE" } } satisfies Prisma.RouteWhereInput;
 
@@ -33,8 +42,9 @@ export async function requireOperator(next = "/operator") {
     operatorId = (await cookies()).get(VIEW_AS_COOKIE)?.value || HOUSE_OPERATOR_ID;
   } else if (user.role === "OPERATOR") {
     operatorId = user.operatorId ?? HOUSE_OPERATOR_ID;
-  } else if (next !== "/operator/apply") {
-    redirect("/operator/apply");
+  } else {
+    // Operator accounts are created by EVGO admins only.
+    notFound();
   }
   if (!operatorId) notFound();
   const operator = await db.operator.findUnique({ where: { id: operatorId } });

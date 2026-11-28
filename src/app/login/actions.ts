@@ -3,12 +3,14 @@
 import { redirect } from "next/navigation";
 import { errorText, getLocale } from "@/i18n";
 import { logout, normalisePhone, requestOtp, verifyOtp } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { homeFor } from "@/lib/operators";
 
 export type LoginState = { step: "phone" | "code"; phone?: string; error?: string; testCode?: string };
 
 function safeNext(next: FormDataEntryValue | null) {
   const s = String(next ?? "");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/trips";
+  return s.startsWith("/") && !s.startsWith("//") ? s : null;
 }
 
 export async function loginAction(prev: LoginState, form: FormData): Promise<LoginState> {
@@ -29,7 +31,9 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
   if (code.length !== 6) return { ...prev, step: "code", phone, error: await errorText("otpLength") };
   const res = await verifyOtp(phone, code);
   if (!res.ok) return { ...prev, step: "code", phone, error: await errorText(res.code) };
-  redirect(safeNext(form.get("next")));
+  // Everyone logs in on the same page, then goes to their own area unless a page sent them here.
+  const user = await db.user.findUniqueOrThrow({ where: { phone } });
+  redirect(safeNext(form.get("next")) ?? homeFor(user));
 }
 
 export async function logoutAction() {

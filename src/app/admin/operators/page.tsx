@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { HOUSE_OPERATOR_ID, OPERATOR_STATUS_TEXT } from "@/lib/operators";
 import { requireAdmin } from "@/lib/staff";
 
-export const metadata: Metadata = { title: "Operators" };
+export const metadata: Metadata = { title: "Operator Database" };
 
 const TONE = { ACTIVE: "green", PENDING: "amber", SUSPENDED: "red" } as const;
 
@@ -28,7 +28,7 @@ export default async function OperatorsPage({
   return (
     <>
       <PageTitle
-        title="Bus operators"
+        title="Operator Database"
         sub="Companies selling seats on EVGO. Each manages only its own buses, routes, fares and schedules."
       />
       <Flash ok={sp.ok} error={sp.error} />
@@ -97,9 +97,10 @@ export default async function OperatorsPage({
         })}
       </div>
 
-      <Card title="Onboard an operator" className="mt-5">
+      <Card title="Create an operator account" className="mt-5">
         <p className="-mt-1 mb-3 text-sm text-slate-600">
-          Operators can also apply themselves at <b>/operator/apply</b> after logging in.
+          Only EVGO admins create operator accounts. The operator logs in on the main website with this mobile number
+          and lands on their Operator Dashboard.
         </p>
         <form action={onboardOperatorAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={label}>
@@ -133,7 +134,7 @@ export default async function OperatorsPage({
           <label className="flex items-center gap-2 self-end text-sm font-semibold text-slate-700">
             <input type="checkbox" name="approve" className="size-5" /> Approve now
           </label>
-          <button className={`${btn} w-fit self-end`}>Add operator</button>
+          <button className={`${btn} w-fit self-end`}>Create operator</button>
         </form>
       </Card>
     </>
