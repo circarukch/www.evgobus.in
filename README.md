@@ -9,16 +9,17 @@ it works even before JavaScript loads.
 
 ## What's here
 
-| Area | Status |
-| --- | --- |
-| Data model: stops, routes, segment fares, seat layouts, buses, schedules, dated trips, bookings, payments | ✅ |
-| Guntur ⇄ Hyderabad seed data (**sample** timings and fares) | ✅ |
-| Home page with **Reach by** (arrive-by) and **Leave on** search | ✅ |
-| Results with best-match ranking, buffer time, charging-halt info, seats left, date strip | ✅ |
-| Seat selection, 10-minute seat hold, Razorpay payment (test mode until keys are set), QR e-ticket, manage and cancel with refunds | ✅ |
-| Reschedule, OTP login, SMS/WhatsApp/email tickets, Flexi, waitlist, languages | Step 2b |
-| Admin and operator panel, partner API | Step 3 |
-| Device testing and launch | Step 4 |
+| Area                                                                                                                                 | Status  |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| Data model: stops, routes, segment fares, seat layouts, buses, schedules, dated trips, bookings, payments                            | ✅      |
+| Guntur ⇄ Hyderabad seed data (**sample** timings and fares)                                                                          | ✅      |
+| Home page with **Reach by** (arrive-by) and **Leave on** search                                                                      | ✅      |
+| Results with best-match ranking, buffer time, charging-halt info, seats left, date strip                                             | ✅      |
+| Seat selection, 10-minute seat hold, Razorpay payment (test mode until keys are set), QR e-ticket, manage and cancel with refunds    | ✅      |
+| Phone OTP login and My trips, tickets by SMS/WhatsApp/email (MSG91), Flexi and date change, fares on the date strip, waitlist alerts | ✅      |
+| Telugu and Hindi                                                                                                                     | Step 2c |
+| Admin and operator panel, partner API                                                                                                | Step 3  |
+| Device testing and launch                                                                                                            | Step 4  |
 
 ## How "Reach by" works
 
@@ -51,6 +52,10 @@ npm run dev                   # http://localhost:3000
 ```
 
 Checks: `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run check:race` (fires 8 simultaneous holds on one seat; exactly one must win).
+
+## Messages and login
+
+SMS, WhatsApp and email go through MSG91 (`src/lib/notify/msg91.ts`). Any other provider can replace it by implementing the small `Provider` interface in `src/lib/notify/provider.ts`. Without `MSG91_AUTH_KEY`, messages are only written to the server log and to the `NotificationLog` table. `OTP_TEST_MODE=true` then shows login codes on screen. Set `AUTH_SECRET` in production.
 
 ## Payments
 

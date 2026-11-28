@@ -234,10 +234,7 @@ async function applyInventory(options: (TripOption & { fromSeq: number; toSeq: n
       seats: {
         where: {
           booking: {
-            OR: [
-              { status: "CONFIRMED" },
-              { status: "PENDING_PAYMENT", holdExpiresAt: { gt: new Date() } },
-            ],
+            OR: [{ status: "CONFIRMED" }, { status: "PENDING_PAYMENT", holdExpiresAt: { gt: new Date() } }],
           },
         },
         select: { seatCode: true, fromSeq: true, toSeq: true },
@@ -252,9 +249,23 @@ async function applyInventory(options: (TripOption & { fromSeq: number; toSeq: n
     if (!trip) continue;
     if (trip.status === "CANCELLED") o.cancelled = true;
     // A seat is taken for this customer if any sold segment overlaps theirs.
-    const taken = new Set(
-      trip.seats.filter((s) => s.fromSeq < o.toSeq && o.fromSeq < s.toSeq).map((s) => s.seatCode),
-    );
+    const taken = new Set(trip.seats.filter((s) => s.fromSeq < o.toSeq && o.fromSeq < s.toSeq).map((s) => s.seatCode));
     o.seatsLeft = Math.max(0, o.seatCount - taken.size);
   }
+}
+
+/** Lowest fare and seats left per date, for the date strip. */
+export async function dateSummaries(from: PlaceRef, to: PlaceRef, dates: string[]) {
+  const out: Record<string, { minFarePaise: number | null; seatsLeft: number; buses: number }> = {};
+  for (const date of dates) {
+    const { options } = await searchTrips({ from, to, date, mode: "depart", time: null });
+    const open = options.filter((o) => !o.cancelled && o.seatsLeft > 0);
+    const fares = open.map((o) => o.farePaise).filter((f): f is number => f !== null);
+    out[date] = {
+      minFarePaise: fares.length ? Math.min(...fares) : null,
+      seatsLeft: open.reduce((sum, o) => sum + o.seatsLeft, 0),
+      buses: open.length,
+    };
+  }
+  return out;
 }

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SearchForm } from "@/components/SearchForm";
 import { TripCard } from "@/components/TripCard";
-import { listPlaces, parsePlace, searchTrips, type SearchMode } from "@/lib/search";
+import { formatPaise } from "@/lib/money";
+import { dateSummaries, listPlaces, parsePlace, searchTrips, type SearchMode } from "@/lib/search";
 import { addDays, formatClock, formatDay, istDateString, isValidDateString, parseTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +25,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const fromPlace = places.find((p) => p.value === params.from);
   const toPlace = places.find((p) => p.value === params.to);
 
-  const result =
-    from && to && fromPlace && toPlace ? await searchTrips({ from, to, date, mode, time }) : null;
+  const result = from && to && fromPlace && toPlace ? await searchTrips({ from, to, date, mode, time }) : null;
+
+  const stripDates = [-1, 0, 1, 2, 3].map((o) => addDays(date, o)).filter((d) => d >= today);
+  const summaries = from && to && result ? await dateSummaries(from, to, stripDates) : {};
 
   const linkFor = (d: string) =>
     `/search?${new URLSearchParams({
@@ -50,7 +53,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 : `${formatDay(date, "long")}${time !== null ? `, after ${formatClock(time)}` : ""}`}
             </span>
           </span>
-          <span className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold group-open:hidden">Edit</span>
+          <span className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold group-open:hidden">
+            Edit
+          </span>
         </summary>
         <div className="mt-3">
           <SearchForm
@@ -70,21 +75,35 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
       {result && (
         <>
-          <nav aria-label="Change date" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
-            {[-1, 0, 1, 2, 3].map((offset) => {
-              const d = addDays(date, offset);
-              if (d < today) return null;
-              const active = offset === 0;
+          <nav
+            aria-label="Change date"
+            className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0"
+          >
+            {stripDates.map((d) => {
+              const active = d === date;
+              const sum = summaries[d];
               return (
                 <Link
                   key={d}
                   href={linkFor(d)}
                   aria-current={active ? "date" : undefined}
-                  className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold ring-1 transition ${
-                    active ? "bg-leaf-500 text-brand-950 ring-leaf-500" : "bg-white text-brand-900 ring-slate-900/5 hover:bg-leaf-50"
+                  className={`flex min-w-[6.5rem] shrink-0 flex-col rounded-xl px-3 py-2 text-sm ring-1 transition ${
+                    active
+                      ? "bg-leaf-500 text-brand-950 ring-leaf-500"
+                      : "bg-white text-brand-900 ring-slate-900/5 hover:bg-leaf-50"
                   }`}
                 >
-                  {formatDay(d)}
+                  <span className="font-semibold">{formatDay(d)}</span>
+                  <span className={`text-xs ${active ? "text-brand-950/80" : "text-slate-500"}`}>
+                    {sum?.minFarePaise != null ? `from ${formatPaise(sum.minFarePaise)}` : "No seats"}
+                  </span>
+                  {sum && sum.buses > 0 && (
+                    <span
+                      className={`text-[11px] ${active ? "text-brand-950/70" : sum.seatsLeft < 20 ? "text-amber-700" : "text-slate-400"}`}
+                    >
+                      {sum.buses} bus{sum.buses > 1 ? "es" : ""} · {sum.seatsLeft} seats
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -106,7 +125,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   ? "Try a later reach-by time, or switch to Leave on to see every bus that day."
                   : "Try another date, or search by Reach by instead."}
               </p>
-              <Link href={linkFor(addDays(date, 1))} className="mt-4 inline-block rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-bold text-white">
+              <Link
+                href={linkFor(addDays(date, 1))}
+                className="mt-4 inline-block rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-bold text-white"
+              >
                 Try {formatDay(addDays(date, 1))}
               </Link>
             </div>

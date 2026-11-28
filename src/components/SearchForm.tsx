@@ -45,10 +45,18 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
   }
 
   return (
-    <form action="/search" method="get" className="rounded-3xl bg-white p-4 shadow-xl shadow-brand-900/10 ring-1 ring-slate-900/5 sm:p-6">
+    <form
+      action="/search"
+      method="get"
+      className="rounded-3xl bg-white p-4 shadow-xl shadow-brand-900/10 ring-1 ring-slate-900/5 sm:p-6"
+    >
       <input type="hidden" name="mode" value={mode} />
 
-      <div role="radiogroup" aria-label="How do you want to search?" className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-brand-50 p-1">
+      <div
+        role="radiogroup"
+        aria-label="How do you want to search?"
+        className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-brand-50 p-1"
+      >
         {(
           [
             ["arrive", "Reach by", "When you need to be there"],
@@ -90,7 +98,14 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
           aria-label="Swap from and to"
           className="mx-auto -my-1 grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-brand-900 shadow-sm transition hover:bg-brand-50 md:mb-1"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5 rotate-90 md:rotate-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5 rotate-90 md:rotate-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
             <path d="M7 7h13l-4-4M17 17H4l4 4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
@@ -131,7 +146,9 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
           {mode === "arrive" ? "Find my bus" : "Search buses"}
         </button>
       </div>
-      {sameCity && <p className="mt-2 text-sm text-red-600">From and To are in the same city. Pick a different destination.</p>}
+      {sameCity && (
+        <p className="mt-2 text-sm text-red-600">From and To are in the same city. Pick a different destination.</p>
+      )}
     </form>
   );
 }

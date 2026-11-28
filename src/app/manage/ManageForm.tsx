@@ -9,17 +9,43 @@ const input =
 export function ManageForm() {
   const [state, action, pending] = useActionState(findBookingAction, {});
   return (
-    <form action={action} className="grid gap-4 rounded-3xl bg-white p-5 shadow-lg shadow-brand-900/10 ring-1 ring-slate-900/5">
+    <form
+      action={action}
+      className="grid gap-4 rounded-3xl bg-white p-5 shadow-lg shadow-brand-900/10 ring-1 ring-slate-900/5"
+    >
       <label className="block">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">PNR</span>
-        <input name="pnr" required autoCapitalize="characters" autoComplete="off" placeholder="EVxxxxxx" maxLength={8} className={`${input} font-mono uppercase tracking-wider`} />
+        <input
+          name="pnr"
+          required
+          autoCapitalize="characters"
+          autoComplete="off"
+          placeholder="EVxxxxxx"
+          maxLength={8}
+          className={`${input} font-mono uppercase tracking-wider`}
+        />
       </label>
       <label className="block">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mobile number</span>
-        <input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit mobile" className={input} />
+        <input
+          name="phone"
+          type="tel"
+          inputMode="numeric"
+          autoComplete="tel-national"
+          required
+          placeholder="10-digit mobile"
+          className={input}
+        />
       </label>
-      {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      <button disabled={pending} className="min-h-12 rounded-xl bg-brand-800 px-5 font-bold text-white transition hover:bg-brand-900 disabled:opacity-50">
+      {state.error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {state.error}
+        </p>
+      )}
+      <button
+        disabled={pending}
+        className="min-h-12 rounded-xl bg-brand-800 px-5 font-bold text-white transition hover:bg-brand-900 disabled:opacity-50"
+      >
         {pending ? "Looking…" : "Find my booking"}
       </button>
     </form>

@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { startPayment, verifyPayment } from "@/app/booking/actions";
 
 type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
-type RazorpayCtor = new (opts: Record<string, unknown>) => { open(): void; on(ev: string, cb: (r: unknown) => void): void };
+type RazorpayCtor = new (opts: Record<string, unknown>) => {
+  open(): void;
+  on(ev: string, cb: (r: unknown) => void): void;
+};
 
 declare global {
   interface Window {
@@ -93,7 +96,10 @@ export function PayPanel({
 
   return (
     <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 sm:p-5">
-      <p className={`text-sm font-semibold ${expired ? "text-red-600" : mm < 2 ? "text-amber-700" : "text-leaf-700"}`} aria-live="polite">
+      <p
+        className={`text-sm font-semibold ${expired ? "text-red-600" : mm < 2 ? "text-amber-700" : "text-leaf-700"}`}
+        aria-live="polite"
+      >
         {expired ? "Your seat hold has expired." : `Seats held for ${mm}:${String(ss).padStart(2, "0")}`}
       </p>
       {testMode && (

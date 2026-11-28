@@ -164,6 +164,7 @@ model User {
   createdAt DateTime @default(now())
 
   bookings Booking[]
+  sessions Session[]
 }
 
 enum BookingStatus {
@@ -172,30 +173,39 @@ enum BookingStatus {
   CANCELLED
   EXPIRED
   COMPLETED
+  /// Replaced by a booking on another date (see rescheduledFromId).
+  RESCHEDULED
 }
 
 model Booking {
-  id            String        @id @default(cuid())
-  pnr           String        @unique
-  tripId        String
-  userId        String?
-  fromStopId    String
-  toStopId      String
-  fromSeq       Int
-  toSeq         Int
-  contactPhone  String
-  contactEmail  String?
-  totalPaise    Int
-  status        BookingStatus @default(PENDING_PAYMENT)
+  id                String        @id @default(cuid())
+  pnr               String        @unique
+  tripId            String
+  userId            String?
+  fromStopId        String
+  toStopId          String
+  fromSeq           Int
+  toSeq             Int
+  contactPhone      String
+  contactEmail      String?
+  totalPaise        Int
+  status            BookingStatus @default(PENDING_PAYMENT)
   /// Seats are held until this time while payment is in progress.
-  holdExpiresAt DateTime?
-  source        String        @default("web")
+  holdExpiresAt     DateTime?
+  source            String        @default("web")
   /// Secret for the customer's ticket link; the PNR alone never opens a booking.
-  accessToken   String        @unique
-  cancelledAt   DateTime?
-  refundPaise   Int?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  accessToken       String        @unique
+  cancelledAt       DateTime?
+  refundPaise       Int?
+  /// Flexi add-on: one free date change.
+  flexi             Boolean       @default(false)
+  flexiPaise        Int           @default(0)
+  /// Set on the new booking when a customer moves to another date.
+  rescheduledFromId String?       @unique
+  rescheduledFrom   Booking?      @relation("Reschedule", fields: [rescheduledFromId], references: [id])
+  rescheduledTo     Booking?      @relation("Reschedule")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   trip     Trip          @relation(fields: [tripId], references: [id])
   user     User?         @relation(fields: [userId], references: [id])
@@ -246,4 +256,61 @@ model Payment {
   createdAt         DateTime      @default(now())
 
   booking Booking @relation(fields: [bookingId], references: [id])
+}
+
+/// One-time login codes. Only a hash of the code is stored.
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+/// Logged-in sessions. The cookie holds a random token; only its hash is stored.
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// "Tell me if a seat frees up" requests for a sold-out bus.
+model WaitlistEntry {
+  id          String    @id @default(cuid())
+  scheduleId  String
+  serviceDate DateTime  @db.Date
+  fromSlug    String
+  toSlug      String
+  fromSeq     Int
+  toSeq       Int
+  phone       String
+  seats       Int       @default(1)
+  notifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([scheduleId, serviceDate, fromSeq, toSeq, phone])
+  @@index([scheduleId, serviceDate, notifiedAt])
+}
+
+/// Every SMS / WhatsApp / email we try to send, for support and auditing.
+model NotificationLog {
+  id        String   @id @default(cuid())
+  channel   String
+  to        String
+  template  String
+  status    String
+  error     String?
+  bookingId String?
+  createdAt DateTime @default(now())
+
+  @@index([bookingId])
 }

@@ -12,15 +12,17 @@ export const HOLD_MINUTES = 10;
 /** Statuses that occupy a seat (pending ones only while their hold is live). */
 export function activeSeatFilter(now = new Date()) {
   return {
-    OR: [
-      { status: "CONFIRMED" as const },
-      { status: "PENDING_PAYMENT" as const, holdExpiresAt: { gt: now } },
-    ],
+    OR: [{ status: "CONFIRMED" as const }, { status: "PENDING_PAYMENT" as const, holdExpiresAt: { gt: now } }],
   };
 }
 
 export function seatCodes(map: SeatMap): string[] {
-  return map.decks.flatMap((d) => d.rows.flat().filter((s): s is Seat => s !== null).map((s) => s.code));
+  return map.decks.flatMap((d) =>
+    d.rows
+      .flat()
+      .filter((s): s is Seat => s !== null)
+      .map((s) => s.code),
+  );
 }
 
 /**
@@ -82,13 +84,10 @@ export async function getTripContext(scheduleId: string, serviceDate: string, fr
   });
 
   const taken = new Set(
-    (trip?.seats ?? [])
-      .filter((s) => s.fromSeq < drop.sequence && board.sequence < s.toSeq)
-      .map((s) => s.seatCode),
+    (trip?.seats ?? []).filter((s) => s.fromSeq < drop.sequence && board.sequence < s.toSeq).map((s) => s.seatCode),
   );
 
-  const bookingOpen =
-    trip?.status !== "CANCELLED" && board.at.getTime() - Date.now() > BOOKING_CUTOFF_MINUTES * 60_000;
+  const bookingOpen = trip?.status !== "CANCELLED" && board.at.getTime() - Date.now() > BOOKING_CUTOFF_MINUTES * 60_000;
 
   return {
     schedule,

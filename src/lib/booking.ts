@@ -2,7 +2,10 @@ import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { background } from "@/lib/background";
+import { sendBookingCancelled, sendBookingConfirmed } from "@/lib/notify";
 import { refundPayment, razorpayConfigured } from "@/lib/razorpay";
+import { notifyWaitlist } from "@/lib/waitlist";
 import {
   BOOKING_CUTOFF_MINUTES,
   HOLD_MINUTES,
@@ -29,6 +32,9 @@ function newPnr() {
 
 export class BookingError extends Error {}
 
+/** Flexi add-on price per seat: one free date change. */
+export const FLEXI_PAISE_PER_SEAT = 4900;
+
 export const passengerSchema = z.object({
   seat: z.string().min(1).max(8),
   name: z.string().trim().min(2, "Enter the passenger's name").max(60),
@@ -47,6 +53,7 @@ export const bookingSchema = z.object({
     .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit Indian mobile number")),
   email: z.union([z.literal(""), z.string().trim().email("Enter a valid email")]).optional(),
   passengers: z.array(passengerSchema).min(1, "Pick at least one seat").max(MAX_SEATS_PER_BOOKING),
+  flexi: z.boolean().default(false),
 });
 
 export type BookingInput = z.infer<typeof bookingSchema>;
@@ -56,7 +63,13 @@ async function lockTrip(tx: Prisma.TransactionClient, tripId: string) {
   await tx.$queryRaw`SELECT id FROM "Trip" WHERE id = ${tripId} FOR UPDATE`;
 }
 
-async function takenSeats(tx: Prisma.TransactionClient, tripId: string, fromSeq: number, toSeq: number, excludeBookingId?: string) {
+async function takenSeats(
+  tx: Prisma.TransactionClient,
+  tripId: string,
+  fromSeq: number,
+  toSeq: number,
+  excludeBookingId?: string,
+) {
   const seats = await tx.bookingSeat.findMany({
     where: {
       tripId,
@@ -88,8 +101,14 @@ async function ensureTrip(scheduleId: string, serviceDate: Date, departAt: Date)
   }
 }
 
-/** Reserve seats for HOLD_MINUTES while the customer pays. */
-export async function createHeldBooking(input: BookingInput) {
+/**
+ * Reserve seats for HOLD_MINUTES while the customer pays. A reschedule passes
+ * the booking it replaces and what to charge (a fee, or nothing with Flexi).
+ */
+export async function createHeldBooking(
+  input: BookingInput,
+  opts: { rescheduledFromId?: string; chargePaise?: number } = {},
+) {
   const ctx = await getTripContext(input.scheduleId, input.serviceDate, input.from, input.to);
   if (!ctx) throw new BookingError("This bus is no longer available. Please search again.");
   if (ctx.board.slug !== input.from || ctx.drop.slug !== input.to) {
@@ -118,9 +137,7 @@ export async function createHeldBooking(input: BookingInput) {
     const taken = await takenSeats(tx, trip.id, ctx.board.sequence, ctx.drop.sequence);
     const clash = codes.filter((c) => taken.has(c));
     if (clash.length) {
-      throw new BookingError(
-        `Seat ${clash.join(", ")} was just taken by someone else. Please pick another.`,
-      );
+      throw new BookingError(`Seat ${clash.join(", ")} was just taken by someone else. Please pick another.`);
     }
 
     const user = await tx.user.upsert({
@@ -141,7 +158,11 @@ export async function createHeldBooking(input: BookingInput) {
         toSeq: ctx.drop.sequence,
         contactPhone: phone,
         contactEmail: input.email || null,
-        totalPaise: ctx.farePaise * input.passengers.length,
+        totalPaise:
+          opts.chargePaise ?? (ctx.farePaise + (input.flexi ? FLEXI_PAISE_PER_SEAT : 0)) * input.passengers.length,
+        flexi: input.flexi,
+        flexiPaise: input.flexi ? FLEXI_PAISE_PER_SEAT * input.passengers.length : 0,
+        rescheduledFromId: opts.rescheduledFromId,
         holdExpiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000),
         seats: {
           create: input.passengers.map((p) => ({
@@ -167,7 +188,8 @@ export async function createHeldBooking(input: BookingInput) {
  */
 export async function confirmPaidBooking(opts: {
   bookingId: string;
-  providerOrderId: string;
+  /** null when nothing was charged (a free Flexi date change). */
+  providerOrderId: string | null;
   providerPaymentId: string | null;
   raw?: unknown;
 }) {
@@ -175,14 +197,16 @@ export async function confirmPaidBooking(opts: {
     const booking = await tx.booking.findUniqueOrThrow({ where: { id: opts.bookingId }, include: { seats: true } });
     await lockTrip(tx, booking.tripId);
 
-    await tx.payment.update({
-      where: { providerOrderId: opts.providerOrderId },
-      data: {
-        status: "CAPTURED",
-        providerPaymentId: opts.providerPaymentId,
-        raw: (opts.raw ?? undefined) as Prisma.InputJsonValue | undefined,
-      },
-    });
+    if (opts.providerOrderId) {
+      await tx.payment.update({
+        where: { providerOrderId: opts.providerOrderId },
+        data: {
+          status: "CAPTURED",
+          providerPaymentId: opts.providerPaymentId,
+          raw: (opts.raw ?? undefined) as Prisma.InputJsonValue | undefined,
+        },
+      });
+    }
 
     if (booking.status === "CONFIRMED") return "already" as const;
 
@@ -196,10 +220,21 @@ export async function confirmPaidBooking(opts: {
       where: { id: booking.id },
       data: { status: "CONFIRMED", holdExpiresAt: null },
     });
+    if (booking.rescheduledFromId) {
+      await tx.booking.update({ where: { id: booking.rescheduledFromId }, data: { status: "RESCHEDULED" } });
+    }
     return "confirmed" as const;
   });
 
-  if (outcome === "refund" && opts.providerPaymentId && razorpayConfigured()) {
+  if (outcome === "confirmed") {
+    background(async () => {
+      await sendBookingConfirmed(opts.bookingId);
+      const b = await db.booking.findUniqueOrThrow({ where: { id: opts.bookingId } });
+      if (b.rescheduledFromId) await notifyWaitlist(b.rescheduledFromId);
+    });
+  }
+
+  if (outcome === "refund" && opts.providerOrderId && opts.providerPaymentId && razorpayConfigured()) {
     const booking = await db.booking.findUniqueOrThrow({ where: { id: opts.bookingId } });
     const refund = await refundPayment(opts.providerPaymentId, booking.totalPaise, {
       pnr: booking.pnr,
@@ -216,37 +251,78 @@ export async function confirmPaidBooking(opts: {
 
 /** Refund share by how long before departure the customer cancels. */
 export function refundPolicy(departAt: Date, now = new Date()) {
+  // Applies to seat fares; Flexi and change fees are not refunded.
   const hours = (departAt.getTime() - now.getTime()) / 3_600_000;
   if (hours >= 24) return { percent: 90, label: "90% refund (24 hours or more before departure)" };
   if (hours >= 6) return { percent: 50, label: "50% refund (6 to 24 hours before departure)" };
   return { percent: 0, label: "No refund within 6 hours of departure" };
 }
 
+/** Seat fares, excluding Flexi and change fees, which are not refundable. */
+function refundableBase(seats: { farePaise: number }[]) {
+  return seats.reduce((sum, s) => sum + s.farePaise, 0);
+}
+
+/**
+ * Captured payments behind a booking, newest first. A rescheduled booking's
+ * fare was paid on the booking it replaced, so walk back along that chain.
+ */
+async function chainPayments(bookingId: string) {
+  const payments = [];
+  let id: string | null = bookingId;
+  while (id) {
+    const b: {
+      rescheduledFromId: string | null;
+      payments: { id: string; amountPaise: number; providerPaymentId: string | null }[];
+    } = await db.booking.findUniqueOrThrow({
+      where: { id },
+      select: { rescheduledFromId: true, payments: { where: { status: "CAPTURED" }, orderBy: { createdAt: "desc" } } },
+    });
+    payments.push(...b.payments);
+    id = b.rescheduledFromId;
+  }
+  return payments;
+}
+
 export async function cancelBooking(bookingId: string, boardAt: Date) {
-  const booking = await db.booking.findUniqueOrThrow({
-    where: { id: bookingId },
-    include: { payments: { where: { status: "CAPTURED" } } },
-  });
+  const booking = await db.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { seats: true } });
   if (booking.status === "PENDING_PAYMENT") {
-    await db.booking.update({ where: { id: bookingId }, data: { status: "CANCELLED", cancelledAt: new Date(), holdExpiresAt: null } });
+    await db.booking.update({
+      where: { id: bookingId },
+      data: { status: "CANCELLED", cancelledAt: new Date(), holdExpiresAt: null },
+    });
+    background(() => notifyWaitlist(bookingId));
     return { refundPaise: 0 };
   }
   if (booking.status !== "CONFIRMED") throw new BookingError("This booking can't be cancelled.");
   if (boardAt.getTime() <= Date.now()) throw new BookingError("This bus has already left.");
 
   const { percent } = refundPolicy(boardAt);
-  const refundPaise = Math.floor((booking.totalPaise * percent) / 100);
+  const refundPaise = Math.floor((refundableBase(booking.seats) * percent) / 100);
 
   await db.booking.update({
     where: { id: bookingId },
     data: { status: "CANCELLED", cancelledAt: new Date(), refundPaise },
   });
 
-  const payment = booking.payments[0];
-  if (refundPaise > 0 && payment?.providerPaymentId && razorpayConfigured()) {
-    const refund = await refundPayment(payment.providerPaymentId, refundPaise, { pnr: booking.pnr, reason: "customer cancellation" });
-    await db.payment.update({ where: { id: payment.id }, data: { status: "REFUNDED", providerRefundId: refund.id } });
+  if (refundPaise > 0 && razorpayConfigured()) {
+    let remaining = refundPaise;
+    for (const payment of await chainPayments(bookingId)) {
+      if (remaining <= 0 || !payment.providerPaymentId) continue;
+      const amount = Math.min(remaining, payment.amountPaise);
+      const refund = await refundPayment(payment.providerPaymentId, amount, {
+        pnr: booking.pnr,
+        reason: "customer cancellation",
+      });
+      await db.payment.update({ where: { id: payment.id }, data: { status: "REFUNDED", providerRefundId: refund.id } });
+      remaining -= amount;
+    }
   }
+
+  background(async () => {
+    await sendBookingCancelled(bookingId);
+    await notifyWaitlist(bookingId);
+  });
   return { refundPaise };
 }
 
@@ -258,7 +334,14 @@ export async function getBookingForCustomer(pnr: string, token: string | undefin
     include: {
       seats: { orderBy: { seatCode: "asc" } },
       payments: { orderBy: { createdAt: "desc" } },
-      trip: { include: { schedule: { include: { route: { include: { stops: { include: { stop: true }, orderBy: { sequence: "asc" } } } } } }, bus: true } },
+      trip: {
+        include: {
+          schedule: {
+            include: { route: { include: { stops: { include: { stop: true }, orderBy: { sequence: "asc" } } } } },
+          },
+          bus: true,
+        },
+      },
     },
   });
   if (!booking) return null;

@@ -4,8 +4,12 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 
 export async function findBookingAction(_prev: { error?: string }, form: FormData): Promise<{ error?: string }> {
-  const pnr = String(form.get("pnr") ?? "").trim().toUpperCase();
-  const phone = String(form.get("phone") ?? "").replace(/\D/g, "").slice(-10);
+  const pnr = String(form.get("pnr") ?? "")
+    .trim()
+    .toUpperCase();
+  const phone = String(form.get("phone") ?? "")
+    .replace(/\D/g, "")
+    .slice(-10);
   if (!/^EV[A-Z0-9]{6}$/.test(pnr) || phone.length !== 10) {
     return { error: "Enter your 8-character PNR (it starts with EV) and the 10-digit mobile number used to book." };
   }

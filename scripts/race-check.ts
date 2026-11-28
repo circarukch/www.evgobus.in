@@ -4,7 +4,10 @@ import { createHeldBooking } from "../src/lib/booking";
 import { db } from "../src/lib/db";
 
 async function main() {
-  const schedule = await db.schedule.findFirstOrThrow({ where: { route: { code: "GNT-HYD" } }, orderBy: { departMinutes: "desc" } });
+  const schedule = await db.schedule.findFirstOrThrow({
+    where: { route: { code: "GNT-HYD" } },
+    orderBy: { departMinutes: "desc" },
+  });
   const date = "2026-12-01";
   const tries = Array.from({ length: 8 }, (_, i) =>
     createHeldBooking({
@@ -14,8 +17,12 @@ async function main() {
       to: "hyd-miyapur",
       phone: `98765000${String(i).padStart(2, "0")}`,
       email: "",
+      flexi: false,
       passengers: [{ seat: "9C", name: `Racer ${i}`, age: 30, gender: "M" }],
-    }).then(() => "ok", (e: Error) => e.message),
+    }).then(
+      () => "ok",
+      (e: Error) => e.message,
+    ),
   );
   const results = await Promise.all(tries);
   const wins = results.filter((r) => r === "ok").length;

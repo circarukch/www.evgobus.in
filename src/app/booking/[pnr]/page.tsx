@@ -6,6 +6,7 @@ import { PayPanel } from "@/components/PayPanel";
 import { co2SavedKg, getBookingForCustomer, refundPolicy } from "@/lib/booking";
 import { formatPaise } from "@/lib/money";
 import { paymentsTestMode } from "@/lib/razorpay";
+import { CHANGE_CUTOFF_HOURS, canChangeDate } from "@/lib/reschedule";
 import { ticketStops } from "@/lib/ticket";
 import { formatDay, formatDuration, formatTime, istDateString } from "@/lib/time";
 
@@ -25,7 +26,9 @@ export default async function BookingPage({ params, searchParams }: Props) {
     return (
       <div className="mx-auto max-w-lg px-4 pt-10 text-center sm:px-6">
         <h1 className="text-xl font-bold text-brand-900">We couldn&rsquo;t open that booking</h1>
-        <p className="mt-2 text-slate-600">The link may be incomplete. Find it with your PNR and mobile number instead.</p>
+        <p className="mt-2 text-slate-600">
+          The link may be incomplete. Find it with your PNR and mobile number instead.
+        </p>
         <Link href="/manage" className="mt-5 inline-block rounded-xl bg-brand-800 px-5 py-3 font-bold text-white">
           Find my booking
         </Link>
@@ -41,7 +44,12 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const siteUrl = process.env.SITE_URL ?? "https://www.evgobus.in";
   const ticketUrl = `${siteUrl}/booking/${booking.pnr}?t=${t}`;
   const qrSvg = isConfirmed
-    ? await QRCode.toString(ticketUrl, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#04304f", light: "#ffffff" } })
+    ? await QRCode.toString(ticketUrl, {
+        type: "svg",
+        margin: 0,
+        errorCorrectionLevel: "M",
+        color: { dark: "#04304f", light: "#ffffff" },
+      })
     : null;
   const co2 = co2SavedKg(distanceKm, booking.seats.length);
   const policy = refundPolicy(board.at);
@@ -51,12 +59,20 @@ export default async function BookingPage({ params, searchParams }: Props) {
     ? { cls: "bg-leaf-50 text-leaf-700 ring-leaf-500/30", text: "Booking confirmed. Show the QR code when you board." }
     : isPending
       ? { cls: "bg-brand-50 text-brand-900 ring-brand-800/20", text: "Almost done. Pay to confirm your seats." }
-      : status === "CANCELLED"
+      : status === "RESCHEDULED"
         ? {
             cls: "bg-slate-100 text-slate-700 ring-slate-300",
-            text: `This booking was cancelled${booking.refundPaise ? `. Refund: ${formatPaise(booking.refundPaise)}` : ""}.`,
+            text: "This booking was moved to another date. Use your new ticket.",
           }
-        : { cls: "bg-red-50 text-red-700 ring-red-200", text: "This seat hold expired before payment. Please book again." };
+        : status === "CANCELLED"
+          ? {
+              cls: "bg-slate-100 text-slate-700 ring-slate-300",
+              text: `This booking was cancelled${booking.refundPaise ? `. Refund: ${formatPaise(booking.refundPaise)}` : ""}.`,
+            }
+          : {
+              cls: "bg-red-50 text-red-700 ring-red-200",
+              text: "This seat hold expired before payment. Please book again.",
+            };
 
   return (
     <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
@@ -107,15 +123,35 @@ export default async function BookingPage({ params, searchParams }: Props) {
                       <td className="py-2 font-bold text-brand-900">{s.seatCode}</td>
                       <td className="py-2">
                         {s.passengerName}
-                        <span className="text-slate-500"> · {s.passengerAge}, {GENDER[s.passengerGender] ?? s.passengerGender}</span>
+                        <span className="text-slate-500">
+                          {" "}
+                          · {s.passengerAge}, {GENDER[s.passengerGender] ?? s.passengerGender}
+                        </span>
                       </td>
                       <td className="py-2 text-right">{formatPaise(s.farePaise)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
+                  {booking.flexi && (
+                    <tr>
+                      <td colSpan={2} className="pt-2 text-slate-600">
+                        Flexi (one free date change)
+                      </td>
+                      <td className="pt-2 text-right">{formatPaise(booking.flexiPaise)}</td>
+                    </tr>
+                  )}
+                  {booking.rescheduledFromId && (
+                    <tr>
+                      <td colSpan={3} className="pt-2 text-xs text-slate-500">
+                        Moved from an earlier booking; fares were paid there.
+                      </td>
+                    </tr>
+                  )}
                   <tr>
-                    <td colSpan={2} className="pt-2 font-bold">Total</td>
+                    <td colSpan={2} className="pt-2 font-bold">
+                      {booking.rescheduledFromId ? "Paid for this change" : "Total"}
+                    </td>
                     <td className="pt-2 text-right font-extrabold text-brand-900">{formatPaise(booking.totalPaise)}</td>
                   </tr>
                 </tfoot>
@@ -124,7 +160,10 @@ export default async function BookingPage({ params, searchParams }: Props) {
 
             {qrSvg && (
               <div className="mx-auto w-44 text-center sm:w-40">
-                <div className="rounded-2xl bg-white p-2 ring-1 ring-slate-200" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                <div
+                  className="rounded-2xl bg-white p-2 ring-1 ring-slate-200"
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
                 <p className="mt-2 text-xs text-slate-500">Scan at boarding</p>
               </div>
             )}
@@ -158,6 +197,21 @@ export default async function BookingPage({ params, searchParams }: Props) {
               Bookmark this page or add it to your home screen. It is your ticket, so share the link only with people
               travelling with you.
             </p>
+          </div>
+        )}
+        {isConfirmed && canChangeDate(booking) && (
+          <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-900/5 sm:p-5 print:hidden">
+            <h2 className="font-bold text-brand-900">Change travel date</h2>
+            <p className="mt-1 text-slate-600">
+              {booking.flexi ? "Free with your Flexi add-on." : "A small fee applies."} Possible up to{" "}
+              {CHANGE_CUTOFF_HOURS} hours before departure.
+            </p>
+            <Link
+              href={`/booking/${booking.pnr}/change?t=${t}`}
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-brand-800 px-4 font-bold text-white hover:bg-brand-900"
+            >
+              Pick a new date
+            </Link>
           </div>
         )}
         {isConfirmed && !departed && (

@@ -61,9 +61,18 @@ export default async function Home() {
 
       <section className="mx-auto mt-10 grid max-w-6xl gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         {[
-          ["Reach on time", "Search by the time you need to arrive. We show the bus that gets you there with a sensible buffer."],
-          ["Every seat, one screen", "Pick seats, add passengers and pay without page hopping. Built for one-hand use on phones."],
-          ["Charging halts, not dhabas", "Our coaches charge at EVGO Stations, with clean lounges and washrooms on the way."],
+          [
+            "Reach on time",
+            "Search by the time you need to arrive. We show the bus that gets you there with a sensible buffer.",
+          ],
+          [
+            "Every seat, one screen",
+            "Pick seats, add passengers and pay without page hopping. Built for one-hand use on phones.",
+          ],
+          [
+            "Charging halts, not dhabas",
+            "Our coaches charge at EVGO Stations, with clean lounges and washrooms on the way.",
+          ],
           ["Zero tailpipe emissions", "Every trip is fully electric. We show you the CO₂ you saved on your ticket."],
         ].map(([title, body]) => (
           <div key={title} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5">

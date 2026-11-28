@@ -15,7 +15,8 @@
   --color-leaf-400: #6cc24a;
   --color-leaf-100: #e3f5dc;
   --color-leaf-50: #f1faee;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
 }
 
 :root {

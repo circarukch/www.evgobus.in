@@ -2,15 +2,32 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { changeDate } from "@/lib/reschedule";
 import { db } from "@/lib/db";
 import { BookingError, cancelBooking, confirmPaidBooking, getBookingForCustomer } from "@/lib/booking";
-import { createOrder, paymentsTestMode, publicKeyId, razorpayConfigured, verifyCheckoutSignature } from "@/lib/razorpay";
+import {
+  createOrder,
+  paymentsTestMode,
+  publicKeyId,
+  razorpayConfigured,
+  verifyCheckoutSignature,
+} from "@/lib/razorpay";
 import { boardTimeFor } from "@/lib/ticket";
 
 export type StartPaymentResult =
   | { kind: "error"; message: string }
   | { kind: "confirmed" }
-  | { kind: "razorpay"; keyId: string; orderId: string; amount: number; pnr: string; phone: string; email: string | null; name: string };
+  | {
+      kind: "razorpay";
+      keyId: string;
+      orderId: string;
+      amount: number;
+      pnr: string;
+      phone: string;
+      email: string | null;
+      name: string;
+    };
 
 export async function startPayment(pnr: string, token: string): Promise<StartPaymentResult> {
   const booking = await getBookingForCustomer(pnr, token);
@@ -29,7 +46,11 @@ export async function startPayment(pnr: string, token: string): Promise<StartPay
     await db.payment.create({
       data: { bookingId: booking.id, provider: "test", providerOrderId: orderId, amountPaise: booking.totalPaise },
     });
-    await confirmPaidBooking({ bookingId: booking.id, providerOrderId: orderId, providerPaymentId: `test_pay_${randomBytes(8).toString("hex")}` });
+    await confirmPaidBooking({
+      bookingId: booking.id,
+      providerOrderId: orderId,
+      providerPaymentId: `test_pay_${randomBytes(8).toString("hex")}`,
+    });
     revalidatePath(`/booking/${booking.pnr}`);
     return { kind: "confirmed" };
   }
@@ -67,7 +88,10 @@ export async function verifyPayment(
   if (!booking) return { ok: false, message: "Booking not found." };
   const payment = booking.payments.find((p) => p.providerOrderId === res.razorpay_order_id);
   if (!payment || !verifyCheckoutSignature(res.razorpay_order_id, res.razorpay_payment_id, res.razorpay_signature)) {
-    return { ok: false, message: "We couldn't verify this payment. If money was deducted it will be refunded automatically." };
+    return {
+      ok: false,
+      message: "We couldn't verify this payment. If money was deducted it will be refunded automatically.",
+    };
   }
   const outcome = await confirmPaidBooking({
     bookingId: booking.id,
@@ -76,7 +100,10 @@ export async function verifyPayment(
   });
   revalidatePath(`/booking/${booking.pnr}`);
   if (outcome === "refund") {
-    return { ok: false, message: "Sorry, your seats were released before payment finished. A full refund is on its way." };
+    return {
+      ok: false,
+      message: "Sorry, your seats were released before payment finished. A full refund is on its way.",
+    };
   }
   return { ok: true };
 }
@@ -99,4 +126,21 @@ export async function cancelBookingAction(pnr: string, token: string): Promise<{
     console.error("cancel failed", e);
     return { ok: false, message: "Something went wrong. Please try again." };
   }
+}
+
+export async function changeDateAction(form: FormData) {
+  const pnr = String(form.get("pnr"));
+  const token = String(form.get("t"));
+  const booking = await getBookingForCustomer(pnr, token);
+  if (!booking) return redirect("/manage");
+  let target: string;
+  try {
+    const next = await changeDate(booking, String(form.get("scheduleId")), String(form.get("date")));
+    target = `/booking/${next.pnr}?t=${next.accessToken}`;
+  } catch (e) {
+    const message = e instanceof BookingError ? e.message : "Something went wrong. Please try again.";
+    if (!(e instanceof BookingError)) console.error("changeDate failed", e);
+    target = `/booking/${pnr}/change?${new URLSearchParams({ t: token, date: String(form.get("date")), error: message })}`;
+  }
+  redirect(target);
 }

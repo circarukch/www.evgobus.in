@@ -19,6 +19,10 @@ type Props = {
   boardOptions: StopOption[];
   dropOptions: StopOption[];
   bookingOpen: boolean;
+  flexiPaise: number;
+  /** Logged-in customer's mobile, to prefill the contact field. */
+  phone?: string;
+  email?: string | null;
 };
 
 const inr = (paise: number) =>
@@ -34,6 +38,7 @@ export function SeatPicker(props: Props) {
   const [state, action, pending] = useActionState<BookState, FormData>(createBookingAction, {});
   const [selected, setSelected] = useState<string[]>([]);
   const [limitHit, setLimitHit] = useState(false);
+  const [flexi, setFlexi] = useState(false);
   const taken = new Set(props.taken);
   const errors = state.fieldErrors ?? {};
 
@@ -59,7 +64,7 @@ export function SeatPicker(props: Props) {
     router.replace(`${pathname}?${new URLSearchParams({ from, to })}`, { scroll: false });
   }
 
-  const total = selected.length * props.farePaise;
+  const total = selected.length * (props.farePaise + (flexi ? props.flexiPaise : 0));
 
   return (
     <form
@@ -70,7 +75,8 @@ export function SeatPicker(props: Props) {
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
+      className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start"
+    >
       <input type="hidden" name="scheduleId" value={props.scheduleId} />
       <input type="hidden" name="serviceDate" value={props.serviceDate} />
       <input type="hidden" name="from" value={props.board.slug} />
@@ -111,7 +117,10 @@ export function SeatPicker(props: Props) {
           </label>
         </section>
 
-        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 sm:p-5" aria-labelledby="seat-heading">
+        <section
+          className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 sm:p-5"
+          aria-labelledby="seat-heading"
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="seat-heading" className="font-bold text-brand-900">
               Choose seats <span className="font-normal text-slate-500">(up to {props.maxSeats})</span>
@@ -120,17 +129,38 @@ export function SeatPicker(props: Props) {
           </div>
 
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-            <li className="flex items-center gap-1.5"><span className="h-4 w-4 rounded border-2 border-brand-700 bg-white" />Available</li>
-            <li className="flex items-center gap-1.5"><span className="h-4 w-4 rounded bg-leaf-500" />Selected</li>
-            <li className="flex items-center gap-1.5"><span className="h-4 w-4 rounded bg-slate-200" />Booked</li>
-            <li className="flex items-center gap-1.5"><span className="text-[10px] font-bold text-brand-800">W</span>Window</li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-4 w-4 rounded border-2 border-brand-700 bg-white" />
+              Available
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-4 w-4 rounded bg-leaf-500" />
+              Selected
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="h-4 w-4 rounded bg-slate-200" />
+              Booked
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="text-[10px] font-bold text-brand-800">W</span>Window
+            </li>
           </ul>
 
           {props.seatMap.decks.map((deck) => (
-            <div key={deck.name} className="mx-auto mt-4 w-full max-w-xs rounded-3xl border-2 border-slate-200 p-3 pt-2">
+            <div
+              key={deck.name}
+              className="mx-auto mt-4 w-full max-w-xs rounded-3xl border-2 border-slate-200 p-3 pt-2"
+            >
               <div className="mb-2 flex items-center justify-between border-b border-dashed border-slate-200 pb-2 text-xs text-slate-500">
                 <span>Front</span>
-                <svg viewBox="0 0 24 24" className="h-6 w-6 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2" aria-label="Driver">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-6 w-6 text-slate-400"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-label="Driver"
+                >
                   <circle cx="12" cy="12" r="9" />
                   <circle cx="12" cy="12" r="2" />
                   <path d="M12 14v7M10 12H3M14 12h7" />
@@ -171,7 +201,9 @@ export function SeatPicker(props: Props) {
               </div>
             </div>
           ))}
-          {limitHit && <p className="mt-3 text-sm text-amber-700">You can book up to {props.maxSeats} seats at a time.</p>}
+          {limitHit && (
+            <p className="mt-3 text-sm text-amber-700">You can book up to {props.maxSeats} seats at a time.</p>
+          )}
           {errors.passengers && <p className="mt-3 text-sm text-red-600">{errors.passengers}</p>}
         </section>
       </div>
@@ -189,12 +221,31 @@ export function SeatPicker(props: Props) {
                   </p>
                   <label className="block">
                     <span className={label}>Full name</span>
-                    <input name={`name_${seat}`} autoComplete={i === 0 ? "name" : "off"} required minLength={2} maxLength={60} className={input} aria-invalid={Boolean(errors[`name_${seat}`])} />
-                    {errors[`name_${seat}`] && <span className="mt-1 block text-xs text-red-600">{errors[`name_${seat}`]}</span>}
+                    <input
+                      name={`name_${seat}`}
+                      autoComplete={i === 0 ? "name" : "off"}
+                      required
+                      minLength={2}
+                      maxLength={60}
+                      className={input}
+                      aria-invalid={Boolean(errors[`name_${seat}`])}
+                    />
+                    {errors[`name_${seat}`] && (
+                      <span className="mt-1 block text-xs text-red-600">{errors[`name_${seat}`]}</span>
+                    )}
                   </label>
                   <label className="block">
                     <span className={label}>Age</span>
-                    <input name={`age_${seat}`} type="number" inputMode="numeric" min={1} max={110} required className={input} aria-invalid={Boolean(errors[`age_${seat}`])} />
+                    <input
+                      name={`age_${seat}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={110}
+                      required
+                      className={input}
+                      aria-invalid={Boolean(errors[`age_${seat}`])}
+                    />
                   </label>
                   <div className="col-span-2" role="radiogroup" aria-label={`Gender for seat ${seat}`}>
                     <span className={label}>Gender</span>
@@ -221,15 +272,48 @@ export function SeatPicker(props: Props) {
             <div className="mt-3 grid gap-3 min-[420px]:grid-cols-2 lg:grid-cols-1">
               <label className="block">
                 <span className={label}>Mobile number</span>
-                <input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit mobile" className={input} aria-invalid={Boolean(errors.phone)} />
+                <input
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  required
+                  placeholder="10-digit mobile"
+                  defaultValue={props.phone}
+                  className={input}
+                  aria-invalid={Boolean(errors.phone)}
+                />
                 {errors.phone && <span className="mt-1 block text-xs text-red-600">{errors.phone}</span>}
               </label>
               <label className="block">
                 <span className={label}>Email (optional)</span>
-                <input name="email" type="email" autoComplete="email" className={input} aria-invalid={Boolean(errors.email)} />
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  defaultValue={props.email ?? ""}
+                  className={input}
+                  aria-invalid={Boolean(errors.email)}
+                />
                 {errors.email && <span className="mt-1 block text-xs text-red-600">{errors.email}</span>}
               </label>
             </div>
+
+            <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-leaf-500/40 bg-leaf-50 p-3">
+              <input
+                type="checkbox"
+                name="flexi"
+                checked={flexi}
+                onChange={(e) => setFlexi(e.target.checked)}
+                className="mt-1 h-5 w-5 accent-leaf-500"
+              />
+              <span className="text-sm">
+                <span className="font-bold text-brand-900">Add Flexi for {inr(props.flexiPaise)} per seat</span>
+                <span className="block text-slate-600">
+                  Change your travel date once for free, up to 6 hours before departure.
+                </span>
+              </span>
+            </label>
           </section>
         )}
 
@@ -242,7 +326,9 @@ export function SeatPicker(props: Props) {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-slate-500">
-                {selected.length === 0 ? "No seats selected" : `${selected.length} seat${selected.length > 1 ? "s" : ""}: ${selected.join(", ")}`}
+                {selected.length === 0
+                  ? "No seats selected"
+                  : `${selected.length} seat${selected.length > 1 ? "s" : ""}: ${selected.join(", ")}${flexi ? " · Flexi" : ""}`}
               </p>
               <p className="text-xl font-extrabold text-brand-900">{inr(total)}</p>
             </div>

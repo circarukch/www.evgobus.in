@@ -139,8 +139,22 @@ async function main() {
   });
 
   const corridors = [
-    { code: "GNT-HYD", name: "Guntur → Hyderabad", origin: "Guntur", dest: "Hyderabad", stops: OUTBOUND, times: OUTBOUND_TIMES },
-    { code: "HYD-GNT", name: "Hyderabad → Guntur", origin: "Hyderabad", dest: "Guntur", stops: inbound, times: INBOUND_TIMES },
+    {
+      code: "GNT-HYD",
+      name: "Guntur → Hyderabad",
+      origin: "Guntur",
+      dest: "Hyderabad",
+      stops: OUTBOUND,
+      times: OUTBOUND_TIMES,
+    },
+    {
+      code: "HYD-GNT",
+      name: "Hyderabad → Guntur",
+      origin: "Hyderabad",
+      dest: "Guntur",
+      stops: inbound,
+      times: INBOUND_TIMES,
+    },
   ];
 
   for (const c of corridors) {
