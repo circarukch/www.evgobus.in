@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ErrorCode } from "@/i18n";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { refundToWallet } from "@/lib/wallet";
 import { background } from "@/lib/background";
 import { sendBookingCancelled, sendBookingConfirmed } from "@/lib/notify";
 import { refundPayment, razorpayConfigured } from "@/lib/razorpay";
@@ -117,7 +118,13 @@ export async function ensureTrip(scheduleId: string, serviceDate: Date, departAt
  */
 export async function createHeldBooking(
   input: BookingInput,
-  opts: { rescheduledFromId?: string; chargePaise?: number } = {},
+  opts: {
+    rescheduledFromId?: string;
+    chargePaise?: number;
+    agentId?: string;
+    partnerRef?: string;
+    source?: string;
+  } = {},
 ) {
   const ctx = await getTripContext(input.scheduleId, input.serviceDate, input.from, input.to);
   if (!ctx) throw new BookingError("busGone");
@@ -174,6 +181,9 @@ export async function createHeldBooking(
         locale: input.locale,
         flexiPaise: input.flexi ? FLEXI_PAISE_PER_SEAT * input.passengers.length : 0,
         rescheduledFromId: opts.rescheduledFromId,
+        agentId: opts.agentId,
+        partnerRef: opts.partnerRef,
+        source: opts.source ?? (opts.agentId ? "agent" : "web"),
         holdExpiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000),
         seats: {
           create: input.passengers.map((p) => ({
@@ -323,12 +333,16 @@ export async function cancelBooking(bookingId: string, boardAt: Date, opts: Canc
     ? refundableBase(booking.seats) + booking.flexiPaise
     : Math.floor((refundableBase(booking.seats) * refundPolicy(boardAt).percent) / 100);
 
-  await db.booking.update({
-    where: { id: bookingId },
-    data: { status: "CANCELLED", cancelledAt: new Date(), refundPaise },
+  await db.$transaction(async (tx) => {
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: { status: "CANCELLED", cancelledAt: new Date(), refundPaise },
+    });
+    // Agent wallet bookings are refunded to the wallet, not to a card.
+    if (booking.walletPaid) await refundToWallet(tx, booking, refundPaise, refundableBase(booking.seats));
   });
 
-  if (refundPaise > 0 && razorpayConfigured()) {
+  if (refundPaise > 0 && !booking.walletPaid && razorpayConfigured()) {
     let remaining = refundPaise;
     for (const payment of await chainPayments(bookingId)) {
       if (remaining <= 0 || !payment.providerPaymentId) continue;

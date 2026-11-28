@@ -273,5 +273,7 @@ export const te: Dict = {
     otpExpired: "ఆ కోడ్ గడువు ముగిసింది. కొత్త కోడ్ అడగండి.",
     otpAttempts: "చాలా సార్లు తప్పు కోడ్ ఇచ్చారు. కొత్త కోడ్ అడగండి.",
     otpWrong: "ఆ కోడ్ సరైనది కాదు. SMS చూసి మళ్ళీ ప్రయత్నించండి.",
+    walletLow: "Not enough money in the agent wallet. Top up and try again.",
+    agentInactive: "This agent account is paused. Contact EVGO.",
   },
 };

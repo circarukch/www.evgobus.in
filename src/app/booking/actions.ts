@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { changeDate } from "@/lib/reschedule";
 import { errorText } from "@/i18n";
 import { db } from "@/lib/db";
+import { currentUser } from "@/lib/auth";
+import { payFromWallet } from "@/lib/wallet";
 import { formatPaise } from "@/lib/money";
 import { BookingError, cancelBooking, confirmPaidBooking, getBookingForCustomer } from "@/lib/booking";
 import {
@@ -145,4 +147,26 @@ export async function changeDateAction(form: FormData) {
     target = `/booking/${pnr}/change?${new URLSearchParams({ t: token, date: String(form.get("date")), error: message })}`;
   }
   redirect(target);
+}
+
+/** A travel agent pays for a held booking from their wallet. */
+export async function payFromWalletAction(form: FormData) {
+  const pnr = String(form.get("pnr") ?? "");
+  const token = String(form.get("t") ?? "");
+  const back = `/booking/${pnr}?t=${encodeURIComponent(token)}`;
+  const user = await currentUser();
+  const booking = await getBookingForCustomer(pnr, token);
+  if (!booking || !user || user.role !== "AGENT" || !user.agentId || booking.agentId !== user.agentId) {
+    redirect(back);
+  }
+  let error: string | null = null;
+  try {
+    const outcome = await payFromWallet(booking.id, user.agentId);
+    if (outcome === "refund") error = await errorText("seatsReleased");
+  } catch (e) {
+    if (!(e instanceof BookingError)) throw e;
+    error = await errorText(e.code, e.vars);
+  }
+  revalidatePath(`/booking/${pnr}`);
+  redirect(error ? `${back}&walletError=${encodeURIComponent(error)}` : back);
 }

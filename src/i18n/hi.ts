@@ -273,5 +273,7 @@ export const hi: Dict = {
     otpExpired: "उस कोड की अवधि ख़त्म हो गई। नया कोड माँगें।",
     otpAttempts: "बहुत बार गलत कोड डाला गया। नया कोड माँगें।",
     otpWrong: "वह कोड सही नहीं है। SMS देखकर फिर से कोशिश करें।",
+    walletLow: "Not enough money in the agent wallet. Top up and try again.",
+    agentInactive: "This agent account is paused. Contact EVGO.",
   },
 };

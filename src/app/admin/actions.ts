@@ -9,6 +9,7 @@ import { normalisePhone } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { background } from "@/lib/background";
 import { sendBookingConfirmed } from "@/lib/notify";
+import { adjustWallet } from "@/lib/wallet";
 import { audit, boardingTime, requireAdmin, requireStaff, rupeesToPaise } from "@/lib/staff";
 import { isValidDateString, istInstant, parseTime } from "@/lib/time";
 import { errorText } from "@/i18n";
@@ -475,6 +476,7 @@ export async function toggleBusAction(form: FormData) {
 // ---------- Staff (admin only) ----------
 
 const ROLES: UserRole[] = ["CUSTOMER", "CONDUCTOR", "OPERATOR", "ADMIN"];
+// Agents are added under Agents, which also links them to a wallet.
 
 export async function setRoleAction(form: FormData) {
   const user = await requireAdmin();
@@ -492,4 +494,97 @@ export async function setRoleAction(form: FormData) {
   if (str(form, "name")) await db.user.update({ where: { id: target.id }, data: { name: str(form, "name") } });
   await audit(user.id, "staff.setRole", "User", target.id, { phone, role });
   done(back, `${phone} is now ${role.toLowerCase()}`);
+}
+
+// ---------- Agents and API partners (admin only) ----------
+
+export async function createAgentAction(form: FormData) {
+  const user = await requireAdmin();
+  const name = str(form, "name");
+  const phone = normalisePhone(str(form, "phone"));
+  const bps = Math.round(Number(str(form, "commission") || 5) * 100);
+  const back = "/admin/agents";
+  if (!name) done(back, "Agent needs a name", "error");
+  if (!phone) done(back, "Enter the agent's 10-digit mobile number (they log in with it)", "error");
+  if (!(bps >= 0 && bps <= 3000)) done(back, "Commission must be between 0% and 30%", "error");
+  const existing = await db.user.findUnique({ where: { phone: phone! } });
+  if (existing && existing.role !== "CUSTOMER" && existing.role !== "AGENT") {
+    done(back, `${phone} is a staff account; use another number for the agent`, "error");
+  }
+  const agent = await db.agent.create({
+    data: {
+      name,
+      contactPhone: phone,
+      contactEmail: str(form, "email") || null,
+      commissionBps: bps,
+      creditLimitPaise: rupeesToPaise(form.get("creditLimit")) ?? 0,
+    },
+  });
+  await db.user.upsert({
+    where: { phone: phone! },
+    update: { role: "AGENT", agentId: agent.id },
+    create: { phone: phone!, role: "AGENT", agentId: agent.id, name },
+  });
+  await audit(user.id, "agent.create", "Agent", agent.id, { name, phone, bps });
+  done(
+    `/admin/agents/${agent.id}`,
+    `${name} added. They can log in with ${phone}. Top up their wallet to start selling.`,
+  );
+}
+
+export async function updateAgentAction(form: FormData) {
+  const user = await requireAdmin();
+  const id = str(form, "agentId");
+  const back = `/admin/agents/${id}`;
+  const bps = Math.round(Number(str(form, "commission")) * 100);
+  if (!(bps >= 0 && bps <= 3000)) done(back, "Commission must be between 0% and 30%", "error");
+  const credit = rupeesToPaise(form.get("creditLimit"));
+  if (credit === null) done(back, "Enter a credit limit (0 for prepaid only)", "error");
+  await db.agent.update({
+    where: { id },
+    data: { commissionBps: bps, creditLimitPaise: credit!, active: form.get("active") === "on" },
+  });
+  await audit(user.id, "agent.update", "Agent", id, { bps, creditPaise: credit, active: form.get("active") === "on" });
+  done(back, "Agent saved");
+}
+
+export async function walletAction(form: FormData) {
+  const user = await requireAdmin();
+  const id = str(form, "agentId");
+  const back = `/admin/agents/${id}`;
+  const kind = str(form, "kind") === "ADJUSTMENT" ? "ADJUSTMENT" : "TOPUP";
+  const raw = str(form, "amount");
+  const negative = kind === "ADJUSTMENT" && raw.startsWith("-");
+  const paise = rupeesToPaise(raw.replace(/^-/, ""));
+  const note = str(form, "note");
+  if (!paise) done(back, "Enter an amount in rupees", "error");
+  if (!note) done(back, "Add a note, e.g. the bank transfer reference", "error");
+  const balance = await adjustWallet(id, negative ? -paise! : paise!, kind, note, user.id);
+  await audit(user.id, `agent.${kind.toLowerCase()}`, "Agent", id, { paise: negative ? -paise! : paise!, note });
+  done(back, `Wallet updated. New balance ₹${(balance / 100).toLocaleString("en-IN")}`);
+}
+
+export async function addAgentUserAction(form: FormData) {
+  const user = await requireAdmin();
+  const id = str(form, "agentId");
+  const back = `/admin/agents/${id}`;
+  const phone = normalisePhone(str(form, "phone"));
+  if (!phone) done(back, "Enter a 10-digit mobile number", "error");
+  const existing = await db.user.findUnique({ where: { phone: phone! } });
+  if (existing && existing.role !== "CUSTOMER" && existing.role !== "AGENT")
+    done(back, "That number is a staff account", "error");
+  await db.user.upsert({
+    where: { phone: phone! },
+    update: { role: "AGENT", agentId: id },
+    create: { phone: phone!, role: "AGENT", agentId: id, name: str(form, "name") || null },
+  });
+  await audit(user.id, "agent.addUser", "Agent", id, { phone });
+  done(back, `${phone} can now sell on this account`);
+}
+
+export async function revokeKeyAction(form: FormData) {
+  const user = await requireAdmin();
+  const key = await db.apiKey.update({ where: { id: str(form, "keyId") }, data: { revokedAt: new Date() } });
+  await audit(user.id, "apiKey.revoke", "Agent", key.agentId, { prefix: key.prefix });
+  done(`/admin/agents/${key.agentId}`, `Key ${key.prefix}… revoked`);
 }

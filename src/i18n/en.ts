@@ -276,6 +276,8 @@ export const en = {
     otpExpired: "That code has expired. Ask for a new one.",
     otpAttempts: "Too many wrong tries. Ask for a new code.",
     otpWrong: "That code isn't right. Check the SMS and try again.",
+    walletLow: "Not enough money in the agent wallet. Top up and try again.",
+    agentInactive: "This agent account is paused. Contact EVGO.",
   },
 };
 

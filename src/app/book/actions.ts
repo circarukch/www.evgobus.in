@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { errorText, getLocale, type ErrorCode } from "@/i18n";
-import { normalisePhone } from "@/lib/auth";
+import { currentUser, normalisePhone } from "@/lib/auth";
 import { BookingError, bookingSchema, createHeldBooking } from "@/lib/booking";
 import { getTripContext } from "@/lib/trips";
 import { joinWaitlist } from "@/lib/waitlist";
@@ -43,7 +43,10 @@ export async function createBookingAction(_prev: BookState, form: FormData): Pro
 
   let target: string;
   try {
-    const booking = await createHeldBooking(parsed.data);
+    // A logged-in travel agent's bookings are sold on their account and paid from their wallet.
+    const user = await currentUser();
+    const agentId = user?.role === "AGENT" && user.agentId ? user.agentId : undefined;
+    const booking = await createHeldBooking(parsed.data, { agentId });
     target = `/booking/${booking.pnr}?t=${booking.accessToken}`;
   } catch (e) {
     if (e instanceof BookingError) return { error: await errorText(e.code, e.vars) };

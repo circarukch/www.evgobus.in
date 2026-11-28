@@ -4,6 +4,9 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { CancelPanel } from "@/components/CancelPanel";
 import { PayPanel } from "@/components/PayPanel";
+import { payFromWalletAction } from "@/app/booking/actions";
+import { currentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { fmt, getDict } from "@/i18n";
 import { co2SavedKg, getBookingForCustomer, refundPolicy } from "@/lib/booking";
 import { formatPaise } from "@/lib/money";
@@ -15,11 +18,11 @@ import { formatDay, formatDuration, formatTime, istDateString } from "@/lib/time
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
-type Props = { params: Promise<{ pnr: string }>; searchParams: Promise<{ t?: string }> };
+type Props = { params: Promise<{ pnr: string }>; searchParams: Promise<{ t?: string; walletError?: string }> };
 
 export default async function BookingPage({ params, searchParams }: Props) {
   const { pnr } = await params;
-  const { t } = await searchParams;
+  const { t, walletError } = await searchParams;
   const [booking, { t: tr, locale }] = await Promise.all([getBookingForCustomer(pnr, t), getDict()]);
   const L = tr.booking;
   const GENDER: Record<string, string> = { F: L.genderF, M: L.genderM, X: L.genderX };
@@ -40,6 +43,11 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const status = booking.status;
   const isPending = status === "PENDING_PAYMENT" && booking.holdExpiresAt && booking.holdExpiresAt > new Date();
   const isConfirmed = status === "CONFIRMED";
+  const viewer = isPending && booking.agentId ? await currentUser() : null;
+  const agent =
+    viewer?.role === "AGENT" && viewer.agentId === booking.agentId
+      ? await db.agent.findUnique({ where: { id: booking.agentId! } })
+      : null;
   const departed = board.at <= new Date();
   const site = siteUrl();
   const ticketUrl = `${site}/booking/${booking.pnr}?t=${t}`;
@@ -185,6 +193,29 @@ export default async function BookingPage({ params, searchParams }: Props) {
       </div>
 
       <aside className="grid gap-4">
+        {isPending && agent && (
+          <form
+            action={payFromWalletAction}
+            className="grid gap-2 rounded-2xl bg-white p-4 text-sm shadow-sm ring-2 ring-leaf-400 sm:p-5 print:hidden"
+          >
+            <input type="hidden" name="pnr" value={booking.pnr} />
+            <input type="hidden" name="t" value={t} />
+            <h2 className="font-bold text-brand-900">Agent wallet · {agent.name}</h2>
+            <p className="text-slate-600">
+              Balance {formatPaise(agent.balancePaise)}
+              {agent.creditLimitPaise > 0 && ` (credit limit ${formatPaise(agent.creditLimitPaise)})`}. Your commission
+              is credited when the ticket is issued.
+            </p>
+            {walletError && (
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">
+                {walletError}
+              </p>
+            )}
+            <button className="min-h-12 rounded-xl bg-leaf-700 px-4 font-bold text-white hover:bg-leaf-700/90">
+              Pay {formatPaise(booking.totalPaise)} from wallet
+            </button>
+          </form>
+        )}
         {isPending && booking.holdExpiresAt && (
           <PayPanel
             pnr={booking.pnr}

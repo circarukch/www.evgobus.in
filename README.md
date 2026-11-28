@@ -104,3 +104,10 @@ Staff log in at `/login` with their mobile number, like customers. Put the first
 | Reports by date range, with bookings and passenger CSV downloads | ✓ | ✓ |
 | Routes and fares: timetable, boarding and dropping points, fare chart, ₹/km recalculation, new stops and routes | ✓ | |
 | Staff roles and the audit log of every staff action | ✓ | |
+
+## Travel agents and partner API
+
+- **Agents** (admin → Agents & API): each agent has a prepaid wallet, a commission rate on seat fares and an optional credit limit. Admins top up wallets and see a full statement.
+- Agents log in with their mobile number, book through the normal site and choose **Pay from wallet**. Their dashboard at `/agent` shows balance, bookings, commission and the statement.
+- Cancellations of wallet bookings refund to the wallet, less the matching share of commission. Trips cancelled by EVGO refund in full.
+- **Partner API** (`/api/v1`, guide at `/developers`): agents create API keys in their dashboard (stored hashed, shown once). Search (including arrive-by), seat maps, book and pay from wallet in one call with an idempotent `reference`, fetch and cancel bookings, check the wallet.

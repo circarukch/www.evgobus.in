@@ -18,9 +18,7 @@ export default async function AdminHome() {
     dayTrips(addDays(today, 1)),
   ]);
   const t = week[0];
-  const upcoming = todayTrips.filter(
-    (x) => msUntil(x.departAt) > -3_600_000 && x.trip?.status !== "CANCELLED",
-  );
+  const upcoming = todayTrips.filter((x) => msUntil(x.departAt) > -3_600_000 && x.trip?.status !== "CANCELLED");
   const unassigned = [...todayTrips, ...nextNoBus].filter(
     (x) => !x.trip?.bus && x.trip?.status !== "CANCELLED" && msUntil(x.departAt) > 0,
   );

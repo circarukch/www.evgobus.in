@@ -150,6 +150,7 @@ model Trip {
 
 enum UserRole {
   CUSTOMER
+  AGENT
   CONDUCTOR
   OPERATOR
   ADMIN
@@ -161,7 +162,10 @@ model User {
   name      String?
   email     String?
   role      UserRole @default(CUSTOMER)
+  agentId   String?
   createdAt DateTime @default(now())
+
+  agent Agent? @relation(fields: [agentId], references: [id])
 
   bookings Booking[]
   sessions Session[]
@@ -179,43 +183,52 @@ enum BookingStatus {
 }
 
 model Booking {
-  id                String        @id @default(cuid())
-  pnr               String        @unique
-  tripId            String
-  userId            String?
-  fromStopId        String
-  toStopId          String
-  fromSeq           Int
-  toSeq             Int
-  contactPhone      String
-  contactEmail      String?
-  totalPaise        Int
-  status            BookingStatus @default(PENDING_PAYMENT)
+  id                   String        @id @default(cuid())
+  pnr                  String        @unique
+  tripId               String
+  userId               String?
+  fromStopId           String
+  toStopId             String
+  fromSeq              Int
+  toSeq                Int
+  contactPhone         String
+  contactEmail         String?
+  totalPaise           Int
+  status               BookingStatus @default(PENDING_PAYMENT)
   /// Seats are held until this time while payment is in progress.
-  holdExpiresAt     DateTime?
-  source            String        @default("web")
+  holdExpiresAt        DateTime?
+  source               String        @default("web")
   /// Secret for the customer's ticket link; the PNR alone never opens a booking.
-  accessToken       String        @unique
-  cancelledAt       DateTime?
-  refundPaise       Int?
+  accessToken          String        @unique
+  cancelledAt          DateTime?
+  refundPaise          Int?
   /// Language for this customer's messages: en, te or hi.
-  locale            String        @default("en")
+  locale               String        @default("en")
   /// Flexi add-on: one free date change.
-  flexi             Boolean       @default(false)
-  flexiPaise        Int           @default(0)
+  flexi                Boolean       @default(false)
+  flexiPaise           Int           @default(0)
   /// Set on the new booking when a customer moves to another date.
-  rescheduledFromId String?       @unique
-  rescheduledFrom   Booking?      @relation("Reschedule", fields: [rescheduledFromId], references: [id])
-  rescheduledTo     Booking?      @relation("Reschedule")
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  rescheduledFromId    String?       @unique
+  rescheduledFrom      Booking?      @relation("Reschedule", fields: [rescheduledFromId], references: [id])
+  rescheduledTo        Booking?      @relation("Reschedule")
+  /// Set when a travel agent or API partner sold this booking.
+  agentId              String?
+  walletPaid           Boolean       @default(false)
+  agentCommissionPaise Int           @default(0)
+  /// The partner's own reference, unique per agent, so a retried API call can't book twice.
+  partnerRef           String?
+  agent                Agent?        @relation(fields: [agentId], references: [id])
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 
   trip     Trip          @relation(fields: [tripId], references: [id])
   user     User?         @relation(fields: [userId], references: [id])
   seats    BookingSeat[]
   payments Payment[]
 
+  @@unique([agentId, partnerRef])
   @@index([tripId, status])
+  @@index([agentId, createdAt])
 }
 
 /// One seat on one booking. fromSeq/toSeq let a seat be resold for
@@ -333,4 +346,64 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+/// A travel agent or API partner with a prepaid wallet.
+model Agent {
+  id               String   @id @default(cuid())
+  name             String
+  contactPhone     String?
+  contactEmail     String?
+  /// Commission on seat fares, in basis points (500 = 5%).
+  commissionBps    Int      @default(500)
+  balancePaise     Int      @default(0)
+  /// How far below zero the wallet may go.
+  creditLimitPaise Int      @default(0)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  users    User[]
+  bookings Booking[]
+  ledger   AgentLedger[]
+  apiKeys  ApiKey[]
+}
+
+enum LedgerKind {
+  TOPUP
+  BOOKING
+  COMMISSION
+  REFUND
+  COMMISSION_REVERSAL
+  ADJUSTMENT
+}
+
+model AgentLedger {
+  id           String     @id @default(cuid())
+  agentId      String
+  kind         LedgerKind
+  /// Positive adds to the wallet, negative takes from it.
+  amountPaise  Int
+  balanceAfter Int
+  bookingId    String?
+  note         String?
+  createdById  String?
+  createdAt    DateTime   @default(now())
+
+  agent Agent @relation(fields: [agentId], references: [id])
+
+  @@index([agentId, createdAt])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  agentId    String
+  name       String
+  /// First characters of the key, shown so people can tell keys apart.
+  prefix     String
+  hash       String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  agent Agent @relation(fields: [agentId], references: [id])
 }
