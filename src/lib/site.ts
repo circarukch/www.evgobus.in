@@ -7,7 +7,7 @@ export function siteUrl() {
 
 /**
  * Customer care number shown in the footer, e.g. "+91 98765 43210".
- * Empty until the owner supplies it; the footer then says it is coming soon.
+ * Empty means the footer says the number is coming soon.
  * SUPPORT_PHONE in the environment overrides this.
  */
-export const SUPPORT_PHONE = process.env.SUPPORT_PHONE ?? "";
+export const SUPPORT_PHONE = process.env.SUPPORT_PHONE || "+91 77468 77468";
