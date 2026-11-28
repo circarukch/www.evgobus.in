@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { DatePicker } from "@/components/DatePicker";
 import { fmt } from "@/i18n/fmt";
 import { useI18n } from "@/i18n/client";
 import type { Place } from "@/lib/search";
@@ -39,14 +40,6 @@ function addDays(date: string, n: number) {
 }
 const addOneDay = (date: string) => addDays(date, 1);
 
-/** The next Saturday after tomorrow (or Sunday, when tomorrow is Saturday). */
-function weekendDate(today: string) {
-  const tomorrow = addOneDay(today);
-  const dow = new Date(`${tomorrow}T00:00:00Z`).getUTCDay();
-  if (dow === 6) return addOneDay(tomorrow);
-  return addDays(tomorrow, (6 - dow + 7) % 7 || 7);
-}
-
 type DateSummary = { minFarePaise: number | null; seatsLeft: number; buses: number };
 
 const inr = (paise: number) =>
@@ -72,13 +65,8 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
   const quickDates: [string, string][] = [
     [minDate, t.search.today],
     [addOneDay(minDate), t.search.tomorrow],
-    [
-      weekendDate(minDate),
-      new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
-        new Date(`${weekendDate(minDate)}T00:00:00Z`),
-      ),
-    ],
   ];
+  const dateHints = Object.fromEntries(quickDates);
   const quickKey = quickDates.map(([d]) => d).join(",");
 
   // Live lowest fare and seats for each quick date, refreshed when the route changes.
@@ -199,31 +187,26 @@ export function SearchForm({ places, minDate, initial, compact = false }: Props)
       ) : (
         <>
           <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
-            <label className="block">
-              <span className={fieldLabel}>{timeMode === "arrive" ? t.search.reachOn : t.search.departOn}</span>
-              <input
-                type="date"
-                name="date"
-                required
-                min={minDate}
-                value={date}
-                onChange={(e) => pickDate(e.target.value)}
-                className={fieldInput}
-              />
-            </label>
+            <DatePicker
+              name="date"
+              label={t.search.departOn}
+              value={date}
+              min={minDate}
+              today={minDate}
+              onChange={pickDate}
+              hints={dateHints}
+            />
             {trip === "round" ? (
-              <label className="block">
-                <span className={fieldLabel}>{t.search.returnOn}</span>
-                <input
-                  type="date"
-                  name="ret"
-                  required
-                  min={date || minDate}
-                  value={ret}
-                  onChange={(e) => setRet(e.target.value)}
-                  className={fieldInput}
-                />
-              </label>
+              <DatePicker
+                name="ret"
+                label={t.search.returnOn}
+                value={ret}
+                min={date || minDate}
+                today={minDate}
+                onChange={setRet}
+                hints={dateHints}
+                align="right"
+              />
             ) : (
               <button
                 type="button"
