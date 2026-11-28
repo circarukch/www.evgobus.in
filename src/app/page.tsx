@@ -20,8 +20,8 @@ export default async function Home() {
           className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-leaf-400/30 blur-3xl"
         />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-leaf-400 ring-1 ring-white/15">
-            <BoltIcon className="h-3.5 w-3.5" /> {t.home.badge}
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1 text-sm font-bold text-leaf-700 ring-1 ring-leaf-500/30">
+            <BoltIcon className="h-3.5 w-3.5" /> {t.nav.electric}
           </p>
           <h1 className="mt-4 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
             {t.home.title1} <span className="text-leaf-400">{t.home.title2}</span>
