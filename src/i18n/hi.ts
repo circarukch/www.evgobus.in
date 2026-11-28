@@ -3,12 +3,18 @@ import type { Dict } from "./en";
 /** Hindi. Machine-drafted: have a native speaker review before launch. */
 export const hi: Dict = {
   meta: { tagline: "इलेक्ट्रिक सफ़र, शुरू से आख़िर तक।", allTimesIst: "सभी समय भारतीय मानक समय (IST) में हैं।" },
-  nav: { findBooking: "बुकिंग खोजें", myTrips: "मेरी यात्राएँ", login: "लॉग इन", language: "भाषा" },
+  nav: {
+    electric: "100% Electric Buses",
+    findBooking: "बुकिंग खोजें",
+    myTrips: "मेरी यात्राएँ",
+    login: "लॉग इन",
+    language: "भाषा",
+  },
   home: {
     badge: "100% इलेक्ट्रिक इंटरसिटी बसें",
     title1: "बताइए आपको कब पहुँचना है।",
     title2: "सही बस हम ढूँढेंगे।",
-    subtitle: "गुंटूर, विजयवाड़ा और हैदराबाद के बीच शांत, शून्य-उत्सर्जन EVGO कोच।",
+    subtitle: "शांत, शून्य-उत्सर्जन EVGO कोच।",
     popular: "लोकप्रिय रूट",
     f1t: "समय पर पहुँचें",
     f1b: "पहुँचने के समय से खोजें। हम वह बस दिखाते हैं जो आपको पर्याप्त समय रहते पहुँचा दे।",

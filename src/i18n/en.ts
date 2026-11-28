@@ -4,12 +4,18 @@
  */
 export const en = {
   meta: { tagline: "Electric travel, end to end.", allTimesIst: "All times are Indian Standard Time." },
-  nav: { findBooking: "Find booking", myTrips: "My trips", login: "Log in", language: "Language" },
+  nav: {
+    electric: "100% Electric Buses",
+    findBooking: "Find booking",
+    myTrips: "My trips",
+    login: "Log in",
+    language: "Language",
+  },
   home: {
     badge: "100% electric intercity buses",
     title1: "Tell us when you need to arrive.",
     title2: "We’ll find the bus.",
-    subtitle: "Quiet, zero-emission EVGO coaches between Guntur, Vijayawada and Hyderabad.",
+    subtitle: "Quiet, zero-emission EVGO coaches. Book in seconds, and reach on time.",
     popular: "Popular routes",
     f1t: "Reach on time",
     f1b: "Search by the time you need to arrive. We show the bus that gets you there with a sensible buffer.",

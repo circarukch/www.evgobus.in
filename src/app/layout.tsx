@@ -8,7 +8,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.evgobus.in"),
   title: {
-    default: "EVGO Bus · Electric bus tickets, Guntur ⇄ Hyderabad",
+    default: "EVGO Bus · 100% electric bus tickets",
     template: "%s · EVGO Bus",
   },
   description:
