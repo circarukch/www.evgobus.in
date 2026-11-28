@@ -13,6 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const admin = user.role === "ADMIN";
   const items: NavItem[] = [
     { href: "/admin", label: "Admin Dashboard" },
+    ...(admin ? [{ href: "/admin/users", label: "Users & roles" }] : []),
     { href: "/admin/customers", label: "Customer Database" },
     ...(admin
       ? [
