@@ -1,0 +1,244 @@
+// EVGO Bus data model.
+// All money is stored in paise (integer). All clock times are IST (Asia/Kolkata).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A physical boarding or dropping point.
+model Stop {
+  id        String  @id @default(cuid())
+  slug      String  @unique
+  name      String
+  city      String
+  address   String?
+  landmark  String?
+  lat       Float?
+  lng       Float?
+  /// True for EVGO charging/lounge halts, shown to customers as a comfort break.
+  isEvgoHub Boolean @default(false)
+
+  routeStops RouteStop[]
+}
+
+/// An ordered corridor between two cities, e.g. Guntur to Hyderabad.
+model Route {
+  id         String  @id @default(cuid())
+  code       String  @unique
+  name       String
+  originCity String
+  destCity   String
+  distanceKm Int
+  active     Boolean @default(true)
+
+  stops     RouteStop[]
+  fares     Fare[]
+  schedules Schedule[]
+}
+
+/// A stop on a route, with its offset from the route's first departure.
+model RouteStop {
+  id            String  @id @default(cuid())
+  routeId       String
+  stopId        String
+  sequence      Int
+  /// Minutes after the trip leaves the first stop.
+  offsetMinutes Int
+  /// Minutes the bus waits here (charging halts are longer).
+  haltMinutes   Int     @default(0)
+  distanceKm    Int     @default(0)
+  canBoard      Boolean @default(true)
+  canDrop       Boolean @default(true)
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  stop  Stop  @relation(fields: [stopId], references: [id])
+
+  @@unique([routeId, sequence])
+  @@unique([routeId, stopId])
+}
+
+/// Price for travelling between two stops on a route (segment pricing).
+model Fare {
+  id          String @id @default(cuid())
+  routeId     String
+  fromStopId  String
+  toStopId    String
+  seatClass   String @default("STANDARD")
+  amountPaise Int
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, fromStopId, toStopId, seatClass])
+}
+
+/// A seat map shared by buses of the same model.
+model SeatLayout {
+  id        String @id @default(cuid())
+  name      String
+  /// JSON: { decks: [{ name, rows: [[ { code, type, class } | null ]] }] }
+  map       Json
+  seatCount Int
+
+  buses     Bus[]
+  schedules Schedule[]
+}
+
+model Bus {
+  id         String   @id @default(cuid())
+  regNo      String   @unique
+  name       String
+  layoutId   String
+  amenities  String[]
+  batteryKwh Int?
+  rangeKm    Int?
+  active     Boolean  @default(true)
+
+  layout SeatLayout @relation(fields: [layoutId], references: [id])
+  trips  Trip[]
+}
+
+/// A recurring timetable entry: "06:00 every day from Guntur".
+model Schedule {
+  id            String    @id @default(cuid())
+  routeId       String
+  layoutId      String
+  /// Departure from the first stop, minutes after midnight IST.
+  departMinutes Int
+  /// ISO weekdays the service runs, 1 = Monday ... 7 = Sunday.
+  daysOfWeek    Int[]
+  validFrom     DateTime  @db.Date
+  validTo       DateTime? @db.Date
+  label         String?
+  active        Boolean   @default(true)
+
+  route  Route      @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  layout SeatLayout @relation(fields: [layoutId], references: [id])
+  trips  Trip[]
+}
+
+enum TripStatus {
+  SCHEDULED
+  BOARDING
+  DEPARTED
+  COMPLETED
+  CANCELLED
+}
+
+/// A dated run of a schedule. Created when the first seat is sold or when ops
+/// assign a bus / cancel a date. Dates without a Trip row run as scheduled.
+model Trip {
+  id          String     @id @default(cuid())
+  scheduleId  String
+  serviceDate DateTime   @db.Date
+  departAt    DateTime
+  busId       String?
+  status      TripStatus @default(SCHEDULED)
+  note        String?
+
+  schedule Schedule      @relation(fields: [scheduleId], references: [id])
+  bus      Bus?          @relation(fields: [busId], references: [id])
+  bookings Booking[]
+  seats    BookingSeat[]
+
+  @@unique([scheduleId, serviceDate])
+}
+
+enum UserRole {
+  CUSTOMER
+  CONDUCTOR
+  OPERATOR
+  ADMIN
+}
+
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  name      String?
+  email     String?
+  role      UserRole @default(CUSTOMER)
+  createdAt DateTime @default(now())
+
+  bookings Booking[]
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  COMPLETED
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  pnr           String        @unique
+  tripId        String
+  userId        String?
+  fromStopId    String
+  toStopId      String
+  fromSeq       Int
+  toSeq         Int
+  contactPhone  String
+  contactEmail  String?
+  totalPaise    Int
+  status        BookingStatus @default(PENDING_PAYMENT)
+  /// Seats are held until this time while payment is in progress.
+  holdExpiresAt DateTime?
+  source        String        @default("web")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  trip     Trip          @relation(fields: [tripId], references: [id])
+  user     User?         @relation(fields: [userId], references: [id])
+  seats    BookingSeat[]
+  payments Payment[]
+
+  @@index([tripId, status])
+}
+
+/// One seat on one booking. fromSeq/toSeq let a seat be resold for
+/// non-overlapping segments (Guntur-Vijayawada and Vijayawada-Hyderabad).
+model BookingSeat {
+  id              String @id @default(cuid())
+  bookingId       String
+  tripId          String
+  seatCode        String
+  fromSeq         Int
+  toSeq           Int
+  passengerName   String
+  passengerAge    Int
+  passengerGender String
+  farePaise       Int
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  trip    Trip    @relation(fields: [tripId], references: [id])
+
+  @@index([tripId, seatCode])
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  bookingId         String
+  provider          String        @default("razorpay")
+  providerOrderId   String        @unique
+  providerPaymentId String?
+  amountPaise       Int
+  status            PaymentStatus @default(CREATED)
+  raw               Json?
+  createdAt         DateTime      @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+}

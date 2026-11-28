@@ -1,0 +1,77 @@
+import type { TripOption } from "@/lib/search";
+import { formatPaise } from "@/lib/money";
+import { formatDuration, formatTime, istDateString } from "@/lib/time";
+
+function bufferText(minutes: number) {
+  if (minutes <= 0) return "Arrives right on time";
+  return `${formatDuration(minutes)} before your deadline`;
+}
+
+export function TripCard({ trip, best }: { trip: TripOption; best: boolean }) {
+  const soldOut = trip.seatsLeft === 0;
+  const unavailable = soldOut || trip.cancelled;
+  const nextDay = istDateString(trip.drop.at) !== istDateString(trip.board.at);
+
+  return (
+    <article
+      className={`rounded-2xl bg-white p-4 shadow-sm ring-1 transition sm:p-5 ${
+        best ? "ring-2 ring-volt-500" : "ring-slate-900/5"
+      } ${unavailable ? "opacity-60" : ""}`}
+    >
+      {(trip.tags.length > 0 || trip.bufferMinutes !== null) && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+          {trip.tags.map((t) => (
+            <span key={t} className={`rounded-full px-2.5 py-1 ${t === "Best match" ? "bg-volt-500 text-navy-950" : "bg-navy-50 text-navy-800"}`}>
+              {t}
+            </span>
+          ))}
+          {trip.bufferMinutes !== null && <span className="text-volt-600">{bufferText(trip.bufferMinutes)}</span>}
+        </div>
+      )}
+
+      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 sm:gap-4">
+        <div className="min-w-0">
+          <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-navy-900 min-[360px]:text-xl sm:text-2xl">{formatTime(trip.board.at)}</p>
+          <p className="truncate text-sm font-semibold text-slate-800">{trip.board.name}</p>
+          <p className="truncate text-xs text-slate-500">{trip.board.city}</p>
+        </div>
+        <div className="flex flex-col items-center pt-2 text-xs text-slate-500">
+          <span className="font-semibold">{formatDuration(trip.durationMinutes)}</span>
+          <span className="my-1 h-px w-10 bg-slate-300 sm:w-20" aria-hidden="true" />
+          <span>Electric</span>
+        </div>
+        <div className="min-w-0 text-right">
+          <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-navy-900 min-[360px]:text-xl sm:text-2xl">
+            {formatTime(trip.drop.at)}
+            {nextDay && <sup className="ml-0.5 text-xs font-bold text-volt-600">+1</sup>}
+          </p>
+          <p className="truncate text-sm font-semibold text-slate-800">{trip.drop.name}</p>
+          <p className="truncate text-xs text-slate-500">{trip.drop.city}</p>
+        </div>
+      </div>
+
+      {trip.hubs.length > 0 && (
+        <p className="mt-3 rounded-xl bg-navy-50 px-3 py-2 text-xs text-navy-800">
+          Includes a {trip.hubs.map((h) => `${h.haltMinutes} min break at ${h.name}`).join(" and ")} while the bus charges.
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <div>
+          {trip.farePaise !== null && <p className="text-lg font-extrabold text-navy-900">{formatPaise(trip.farePaise)}</p>}
+          <p className={`text-xs font-semibold ${trip.seatsLeft <= 5 && !unavailable ? "text-amber-600" : "text-slate-500"}`}>
+            {trip.cancelled ? "Cancelled" : soldOut ? "Sold out" : `${trip.seatsLeft} of ${trip.seatCount} seats left`}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled
+          title="Seat selection is coming in the next release"
+          className="min-h-11 rounded-xl bg-navy-900 px-5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          {unavailable ? "Unavailable" : "Select seats"}
+        </button>
+      </div>
+    </article>
+  );
+}

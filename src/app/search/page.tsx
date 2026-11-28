@@ -1,0 +1,124 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SearchForm } from "@/components/SearchForm";
+import { TripCard } from "@/components/TripCard";
+import { listPlaces, parsePlace, searchTrips, type SearchMode } from "@/lib/search";
+import { addDays, formatClock, formatDay, istDateString, isValidDateString, parseTime } from "@/lib/time";
+
+export const dynamic = "force-dynamic";
+
+type Params = { from?: string; to?: string; date?: string; mode?: string; time?: string };
+
+export const metadata: Metadata = { title: "Search buses" };
+
+export default async function SearchPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const places = await listPlaces();
+  const today = istDateString();
+
+  const mode: SearchMode = params.mode === "depart" ? "depart" : "arrive";
+  const date = isValidDateString(params.date) && params.date >= today ? params.date : today;
+  const time = parseTime(params.time);
+  const from = parsePlace(params.from);
+  const to = parsePlace(params.to);
+  const fromPlace = places.find((p) => p.value === params.from);
+  const toPlace = places.find((p) => p.value === params.to);
+
+  const result =
+    from && to && fromPlace && toPlace ? await searchTrips({ from, to, date, mode, time }) : null;
+
+  const linkFor = (d: string) =>
+    `/search?${new URLSearchParams({
+      from: params.from ?? "",
+      to: params.to ?? "",
+      date: d,
+      mode,
+      ...(time !== null ? { time: formatClock(time) } : {}),
+    })}`;
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-6">
+      <details className="group mb-5 rounded-3xl" open={!result}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-navy-900 px-4 py-3 text-white [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block truncate font-bold">
+              {fromPlace?.label ?? "From"} → {toPlace?.label ?? "To"}
+            </span>
+            <span className="block text-xs text-navy-100/80">
+              {mode === "arrive"
+                ? `Reach by ${time !== null ? formatClock(time) : "end of day"}, ${formatDay(date, "long")}`
+                : `${formatDay(date, "long")}${time !== null ? `, after ${formatClock(time)}` : ""}`}
+            </span>
+          </span>
+          <span className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold group-open:hidden">Edit</span>
+        </summary>
+        <div className="mt-3">
+          <SearchForm
+            compact
+            places={places}
+            minDate={today}
+            initial={{
+              from: params.from ?? "",
+              to: params.to ?? "",
+              date,
+              mode,
+              time: time !== null ? formatClock(time) : "",
+            }}
+          />
+        </div>
+      </details>
+
+      {result && (
+        <>
+          <nav aria-label="Change date" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+            {[-1, 0, 1, 2, 3].map((offset) => {
+              const d = addDays(date, offset);
+              if (d < today) return null;
+              const active = offset === 0;
+              return (
+                <Link
+                  key={d}
+                  href={linkFor(d)}
+                  aria-current={active ? "date" : undefined}
+                  className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold ring-1 transition ${
+                    active ? "bg-volt-500 text-navy-950 ring-volt-500" : "bg-white text-navy-900 ring-slate-900/5 hover:bg-volt-50"
+                  }`}
+                >
+                  {formatDay(d)}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <p className="mb-3 text-sm text-slate-600">
+            {result.options.length === 0
+              ? "No buses match."
+              : mode === "arrive"
+                ? `${result.options.length} bus${result.options.length === 1 ? "" : "es"} get you there in time. The best fit is first.`
+                : `${result.options.length} bus${result.options.length === 1 ? "" : "es"} on ${formatDay(date, "long")}.`}
+          </p>
+
+          {result.options.length === 0 ? (
+            <div className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-900/5">
+              <p className="font-bold text-navy-900">No buses for this search</p>
+              <p className="mt-1 text-sm text-slate-600">
+                {mode === "arrive"
+                  ? "Try a later reach-by time, or switch to Leave on to see every bus that day."
+                  : "Try another date, or search by Reach by instead."}
+              </p>
+              <Link href={linkFor(addDays(date, 1))} className="mt-4 inline-block rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white">
+                Try {formatDay(addDays(date, 1))}
+              </Link>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              {result.options.map((trip) => (
+                <TripCard key={trip.key} trip={trip} best={trip.key === result.bestKey} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
