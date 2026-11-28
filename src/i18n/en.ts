@@ -12,7 +12,6 @@ export const en = {
     language: "Language",
   },
   home: {
-    badge: "100% electric intercity buses",
     title1: "Tell us when you need to arrive.",
     title2: "We’ll find the bus.",
     subtitle: "Quiet, zero-emission EVGO coaches. Book in seconds, and reach on time.",
