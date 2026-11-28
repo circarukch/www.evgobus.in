@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
+import type { ErrorCode } from "@/i18n";
 import { sendOtp, smsIsLogOnly } from "@/lib/notify";
 
 const SESSION_COOKIE = "evgo_session";
@@ -34,33 +35,34 @@ export function otpTestMode() {
 
 export async function requestOtp(
   phone: string,
-): Promise<{ ok: true; testCode?: string } | { ok: false; message: string }> {
+  locale = "en",
+): Promise<{ ok: true; testCode?: string } | { ok: false; code: ErrorCode; vars?: Record<string, number> }> {
   const since = new Date(Date.now() - OTP_WINDOW_MINUTES * 60_000);
   const recent = await db.otpCode.count({ where: { phone, createdAt: { gt: since } } });
   if (recent >= OTP_MAX_PER_WINDOW) {
-    return { ok: false, message: `Too many codes requested. Please wait ${OTP_WINDOW_MINUTES} minutes and try again.` };
+    return { ok: false, code: "otpTooMany", vars: { min: OTP_WINDOW_MINUTES } };
   }
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await db.otpCode.create({
     data: { phone, codeHash: otpHash(phone, code), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) },
   });
-  await sendOtp(phone, code);
+  await sendOtp(phone, code, locale);
   return otpTestMode() ? { ok: true, testCode: code } : { ok: true };
 }
 
-export async function verifyOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function verifyOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; code: ErrorCode }> {
   const otp = await db.otpCode.findFirst({
     where: { phone, consumedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
   });
-  if (!otp) return { ok: false, message: "That code has expired. Ask for a new one." };
-  if (otp.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, message: "Too many wrong tries. Ask for a new code." };
+  if (!otp) return { ok: false, code: "otpExpired" };
+  if (otp.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, code: "otpAttempts" };
 
   const a = Buffer.from(otp.codeHash);
   const b = Buffer.from(otpHash(phone, code.trim()));
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     await db.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-    return { ok: false, message: "That code isn't right. Check the SMS and try again." };
+    return { ok: false, code: "otpWrong" };
   }
   await db.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
 

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { startPayment, verifyPayment } from "@/app/booking/actions";
+import { useI18n } from "@/i18n/client";
+import { fmt } from "@/i18n/fmt";
 
 type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type RazorpayCtor = new (opts: Record<string, unknown>) => {
@@ -40,6 +42,8 @@ export function PayPanel({
   holdExpiresAt: string;
   testMode: boolean;
 }) {
+  const { t: dict } = useI18n();
+  const t = dict.pay;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +89,7 @@ export function PayPanel({
         },
         modal: { ondismiss: () => setBusy(false) },
       });
-      rzp.on("payment.failed", () => setError("The payment didn't go through. You can try again."));
+      rzp.on("payment.failed", () => setError(t.failed));
       rzp.open();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -100,13 +104,9 @@ export function PayPanel({
         className={`text-sm font-semibold ${expired ? "text-red-600" : mm < 2 ? "text-amber-700" : "text-leaf-700"}`}
         aria-live="polite"
       >
-        {expired ? "Your seat hold has expired." : `Seats held for ${mm}:${String(ss).padStart(2, "0")}`}
+        {expired ? t.holdExpired : fmt(t.heldFor, { time: `${mm}:${String(ss).padStart(2, "0")}` })}
       </p>
-      {testMode && (
-        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          Test mode: no money is taken. Razorpay keys are not configured yet.
-        </p>
-      )}
+      {testMode && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{t.testMode}</p>}
       {error && (
         <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
@@ -118,9 +118,13 @@ export function PayPanel({
         disabled={busy || expired}
         className="mt-3 min-h-12 w-full rounded-xl bg-leaf-500 px-5 text-base font-bold text-brand-950 shadow-lg shadow-leaf-500/30 transition hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? "Opening payment…" : testMode ? `Confirm test booking · ${amountLabel}` : `Pay ${amountLabel}`}
+        {busy
+          ? t.opening
+          : testMode
+            ? fmt(t.confirmTest, { amount: amountLabel })
+            : fmt(t.pay, { amount: amountLabel })}
       </button>
-      <p className="mt-2 text-center text-xs text-slate-500">UPI, cards, net banking and wallets via Razorpay</p>
+      <p className="mt-2 text-center text-xs text-slate-500">{t.methods}</p>
     </div>
   );
 }

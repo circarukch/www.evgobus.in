@@ -4,7 +4,9 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { changeDate } from "@/lib/reschedule";
+import { errorText } from "@/i18n";
 import { db } from "@/lib/db";
+import { formatPaise } from "@/lib/money";
 import { BookingError, cancelBooking, confirmPaidBooking, getBookingForCustomer } from "@/lib/booking";
 import {
   createOrder,
@@ -31,14 +33,14 @@ export type StartPaymentResult =
 
 export async function startPayment(pnr: string, token: string): Promise<StartPaymentResult> {
   const booking = await getBookingForCustomer(pnr, token);
-  if (!booking) return { kind: "error", message: "Booking not found." };
+  if (!booking) return { kind: "error", message: await errorText("notFound") };
   if (booking.status === "CONFIRMED") return { kind: "confirmed" };
   if (booking.status !== "PENDING_PAYMENT" || !booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) {
     if (booking.status === "PENDING_PAYMENT") {
       await db.booking.update({ where: { id: booking.id }, data: { status: "EXPIRED" } });
       revalidatePath(`/booking/${booking.pnr}`);
     }
-    return { kind: "error", message: "Your seat hold has expired. Please pick your seats again." };
+    return { kind: "error", message: await errorText("holdExpired") };
   }
 
   if (paymentsTestMode()) {
@@ -56,7 +58,7 @@ export async function startPayment(pnr: string, token: string): Promise<StartPay
   }
 
   if (!razorpayConfigured()) {
-    return { kind: "error", message: "Online payment isn't set up yet. Please try again later." };
+    return { kind: "error", message: await errorText("payNotSetUp") };
   }
 
   // Reuse an open order so retrying checkout doesn't create duplicates.
@@ -85,12 +87,12 @@ export async function verifyPayment(
   res: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string },
 ): Promise<{ ok: boolean; message?: string }> {
   const booking = await getBookingForCustomer(pnr, token);
-  if (!booking) return { ok: false, message: "Booking not found." };
+  if (!booking) return { ok: false, message: await errorText("notFound") };
   const payment = booking.payments.find((p) => p.providerOrderId === res.razorpay_order_id);
   if (!payment || !verifyCheckoutSignature(res.razorpay_order_id, res.razorpay_payment_id, res.razorpay_signature)) {
     return {
       ok: false,
-      message: "We couldn't verify this payment. If money was deducted it will be refunded automatically.",
+      message: await errorText("payUnverified"),
     };
   }
   const outcome = await confirmPaidBooking({
@@ -102,7 +104,7 @@ export async function verifyPayment(
   if (outcome === "refund") {
     return {
       ok: false,
-      message: "Sorry, your seats were released before payment finished. A full refund is on its way.",
+      message: await errorText("seatsReleased"),
     };
   }
   return { ok: true };
@@ -110,7 +112,7 @@ export async function verifyPayment(
 
 export async function cancelBookingAction(pnr: string, token: string): Promise<{ ok: boolean; message: string }> {
   const booking = await getBookingForCustomer(pnr, token);
-  if (!booking) return { ok: false, message: "Booking not found." };
+  if (!booking) return { ok: false, message: await errorText("notFound") };
   try {
     const { refundPaise } = await cancelBooking(booking.id, boardTimeFor(booking));
     revalidatePath(`/booking/${booking.pnr}`);
@@ -118,13 +120,13 @@ export async function cancelBookingAction(pnr: string, token: string): Promise<{
       ok: true,
       message:
         refundPaise > 0
-          ? `Cancelled. ₹${Math.round(refundPaise / 100)} will be refunded to your original payment method in 5 to 7 working days.`
-          : "Cancelled.",
+          ? await errorText("cancelledRefund", { amount: formatPaise(refundPaise) })
+          : await errorText("cancelledOnly"),
     };
   } catch (e) {
-    if (e instanceof BookingError) return { ok: false, message: e.message };
+    if (e instanceof BookingError) return { ok: false, message: await errorText(e.code, e.vars) };
     console.error("cancel failed", e);
-    return { ok: false, message: "Something went wrong. Please try again." };
+    return { ok: false, message: await errorText("generic") };
   }
 }
 
@@ -138,7 +140,7 @@ export async function changeDateAction(form: FormData) {
     const next = await changeDate(booking, String(form.get("scheduleId")), String(form.get("date")));
     target = `/booking/${next.pnr}?t=${next.accessToken}`;
   } catch (e) {
-    const message = e instanceof BookingError ? e.message : "Something went wrong. Please try again.";
+    const message = e instanceof BookingError ? await errorText(e.code, e.vars) : await errorText("generic");
     if (!(e instanceof BookingError)) console.error("changeDate failed", e);
     target = `/booking/${pnr}/change?${new URLSearchParams({ t: token, date: String(form.get("date")), error: message })}`;
   }

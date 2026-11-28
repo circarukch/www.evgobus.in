@@ -10,6 +10,8 @@ export type OutgoingMessage = {
   to: string;
   /** Our internal template name, e.g. "ticket_confirmed". */
   template: string;
+  /** Customer's language (en, te, hi); providers pick the matching template. */
+  locale?: string;
   /** Values for the provider template, in order. */
   vars: Record<string, string>;
   /** Plain-text rendering, used for logs and the log-only provider. */

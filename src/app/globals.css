@@ -16,7 +16,9 @@
   --color-leaf-100: #e3f5dc;
   --color-leaf-50: #f1faee;
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial,
+    /* Telugu and Hindi: system fonts on Android, iOS/macOS and Windows */ "Noto Sans Telugu", "Telugu Sangam MN",
+    "Nirmala UI", "Gautami", "Noto Sans Devanagari", "Kohinoor Devanagari", "Mangal", sans-serif;
 }
 
 :root {

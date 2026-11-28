@@ -12,6 +12,7 @@ export async function joinWaitlist(entry: {
   toSeq: number;
   phone: string;
   seats: number;
+  locale?: string;
 }) {
   const serviceDate = new Date(`${entry.serviceDate}T00:00:00Z`);
   await db.waitlistEntry.upsert({
@@ -69,13 +70,17 @@ export async function notifyWaitlist(freedBookingId: string) {
     const boardAt = istInstant(date, trip.schedule.departMinutes + board.offsetMinutes);
     if (boardAt <= new Date()) continue;
     const site = process.env.SITE_URL ?? "https://www.evgobus.in";
-    await sendWaitlistOpen(w.phone, {
-      date: formatDay(istDateString(boardAt)),
-      time: formatTime(boardAt),
-      from: board.stop.name,
-      to: drop.stop.name,
-      link: `${site}/book/${trip.scheduleId}/${date}?from=${w.fromSlug}&to=${w.toSlug}`,
-    });
+    await sendWaitlistOpen(
+      w.phone,
+      {
+        date: formatDay(istDateString(boardAt), "short", w.locale),
+        time: formatTime(boardAt, w.locale),
+        from: board.stop.name,
+        to: drop.stop.name,
+        link: `${site}/book/${trip.scheduleId}/${date}?from=${w.fromSlug}&to=${w.toSlug}`,
+      },
+      w.locale,
+    );
     await db.waitlistEntry.update({ where: { id: w.id }, data: { notifiedAt: new Date() } });
     sent++;
   }

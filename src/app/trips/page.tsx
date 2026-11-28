@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/login/actions";
+import { fmt, getDict } from "@/i18n";
+import type { Dict } from "@/i18n/en";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatPaise } from "@/lib/money";
@@ -25,23 +27,21 @@ type Row = {
   boardAt: Date;
 };
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  CONFIRMED: { label: "Confirmed", cls: "bg-leaf-50 text-leaf-700" },
-  PENDING_PAYMENT: { label: "Awaiting payment", cls: "bg-amber-50 text-amber-800" },
-  CANCELLED: { label: "Cancelled", cls: "bg-slate-100 text-slate-600" },
-  EXPIRED: { label: "Expired", cls: "bg-slate-100 text-slate-600" },
-  RESCHEDULED: { label: "Moved to another date", cls: "bg-slate-100 text-slate-600" },
-  COMPLETED: { label: "Completed", cls: "bg-brand-50 text-brand-800" },
+const STATUS_CLS: Record<string, string> = {
+  CONFIRMED: "bg-leaf-50 text-leaf-700",
+  PENDING_PAYMENT: "bg-amber-50 text-amber-800",
+  CANCELLED: "bg-slate-100 text-slate-600",
+  EXPIRED: "bg-slate-100 text-slate-600",
+  RESCHEDULED: "bg-slate-100 text-slate-600",
+  COMPLETED: "bg-brand-50 text-brand-800",
 };
 
-function Section({ title, items }: { title: string; items: Row[] }) {
+function Section({ title, items, t, locale }: { title: string; items: Row[]; t: Dict["trips"]; locale: string }) {
   return (
     <section className="mt-6">
       <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">{title}</h2>
       {items.length === 0 ? (
-        <p className="mt-2 rounded-2xl bg-white p-4 text-sm text-slate-500 ring-1 ring-slate-900/5">
-          Nothing here yet.
-        </p>
+        <p className="mt-2 rounded-2xl bg-white p-4 text-sm text-slate-500 ring-1 ring-slate-900/5">{t.empty}</p>
       ) : (
         <ul className="mt-2 grid gap-3">
           {items.map(({ b, board, drop, boardAt }) => (
@@ -54,17 +54,17 @@ function Section({ title, items }: { title: string; items: Row[] }) {
                   <p className="font-bold text-brand-900">
                     {board.stop.city} → {drop.stop.city}
                   </p>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[b.status]?.cls}`}>
-                    {STATUS[b.status]?.label}
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLS[b.status]}`}>
+                    {t[b.status as keyof Dict["trips"]] ?? b.status}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
-                  {formatDay(istDateString(boardAt), "long")}, {formatTime(boardAt)} · {board.stop.name}
+                  {formatDay(istDateString(boardAt), "long", locale)}, {formatTime(boardAt, locale)} · {board.stop.name}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  PNR <span className="font-mono font-semibold">{b.pnr}</span> · Seats{" "}
-                  {b.seats.map((s) => s.seatCode).join(", ")} ·{" "}
-                  {b.rescheduledFromId ? "date changed" : formatPaise(b.totalPaise)}
+                  PNR <span className="font-mono font-semibold">{b.pnr}</span> ·{" "}
+                  {fmt(t.seats, { list: b.seats.map((s) => s.seatCode).join(", ") })} ·{" "}
+                  {b.rescheduledFromId ? t.dateChanged : formatPaise(b.totalPaise)}
                 </p>
               </Link>
             </li>
@@ -76,7 +76,8 @@ function Section({ title, items }: { title: string; items: Row[] }) {
 }
 
 export default async function TripsPage() {
-  const user = await currentUser();
+  const [user, { t: tr, locale }] = await Promise.all([currentUser(), getDict()]);
+  const t = tr.trips;
   if (!user) redirect("/login?next=/trips");
 
   const bookings = await db.booking.findMany({
@@ -107,17 +108,17 @@ export default async function TripsPage() {
     <div className="mx-auto max-w-2xl px-4 pt-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-brand-900">My trips</h1>
+          <h1 className="text-2xl font-extrabold text-brand-900">{t.title}</h1>
           <p className="text-sm text-slate-600">+91 {user.phone}</p>
         </div>
         <form action={logoutAction}>
           <button className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-white">
-            Log out
+            {t.logout}
           </button>
         </form>
       </div>
-      <Section title="Upcoming" items={upcoming} />
-      <Section title="Past and cancelled" items={past} />
+      <Section title={t.upcoming} items={upcoming} t={t} locale={locale} />
+      <Section title={t.past} items={past} t={t} locale={locale} />
     </div>
   );
 }

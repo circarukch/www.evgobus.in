@@ -3,6 +3,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { CancelPanel } from "@/components/CancelPanel";
 import { PayPanel } from "@/components/PayPanel";
+import { fmt, getDict } from "@/i18n";
 import { co2SavedKg, getBookingForCustomer, refundPolicy } from "@/lib/booking";
 import { formatPaise } from "@/lib/money";
 import { paymentsTestMode } from "@/lib/razorpay";
@@ -15,22 +16,20 @@ export const metadata: Metadata = { title: "Your booking", robots: { index: fals
 
 type Props = { params: Promise<{ pnr: string }>; searchParams: Promise<{ t?: string }> };
 
-const GENDER: Record<string, string> = { F: "Female", M: "Male", X: "Other" };
-
 export default async function BookingPage({ params, searchParams }: Props) {
   const { pnr } = await params;
   const { t } = await searchParams;
-  const booking = await getBookingForCustomer(pnr, t);
+  const [booking, { t: tr, locale }] = await Promise.all([getBookingForCustomer(pnr, t), getDict()]);
+  const L = tr.booking;
+  const GENDER: Record<string, string> = { F: L.genderF, M: L.genderM, X: L.genderX };
 
   if (!booking || !t) {
     return (
       <div className="mx-auto max-w-lg px-4 pt-10 text-center sm:px-6">
-        <h1 className="text-xl font-bold text-brand-900">We couldn&rsquo;t open that booking</h1>
-        <p className="mt-2 text-slate-600">
-          The link may be incomplete. Find it with your PNR and mobile number instead.
-        </p>
+        <h1 className="text-xl font-bold text-brand-900">{L.notFoundTitle}</h1>
+        <p className="mt-2 text-slate-600">{L.notFoundBody}</p>
         <Link href="/manage" className="mt-5 inline-block rounded-xl bg-brand-800 px-5 py-3 font-bold text-white">
-          Find my booking
+          {L.findMine}
         </Link>
       </div>
     );
@@ -56,22 +55,24 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const minutes = Math.round((drop.at.getTime() - board.at.getTime()) / 60_000);
 
   const banner = isConfirmed
-    ? { cls: "bg-leaf-50 text-leaf-700 ring-leaf-500/30", text: "Booking confirmed. Show the QR code when you board." }
+    ? { cls: "bg-leaf-50 text-leaf-700 ring-leaf-500/30", text: L.confirmed }
     : isPending
-      ? { cls: "bg-brand-50 text-brand-900 ring-brand-800/20", text: "Almost done. Pay to confirm your seats." }
+      ? { cls: "bg-brand-50 text-brand-900 ring-brand-800/20", text: L.pending }
       : status === "RESCHEDULED"
         ? {
             cls: "bg-slate-100 text-slate-700 ring-slate-300",
-            text: "This booking was moved to another date. Use your new ticket.",
+            text: L.moved,
           }
         : status === "CANCELLED"
           ? {
               cls: "bg-slate-100 text-slate-700 ring-slate-300",
-              text: `This booking was cancelled${booking.refundPaise ? `. Refund: ${formatPaise(booking.refundPaise)}` : ""}.`,
+              text: booking.refundPaise
+                ? fmt(L.cancelledRefund, { amount: formatPaise(booking.refundPaise) })
+                : L.cancelled,
             }
           : {
               cls: "bg-red-50 text-red-700 ring-red-200",
-              text: "This seat hold expired before payment. Please book again.",
+              text: L.expired,
             };
 
   return (
@@ -84,12 +85,12 @@ export default async function BookingPage({ params, searchParams }: Props) {
         <article className="overflow-hidden rounded-3xl bg-white shadow-lg shadow-brand-900/10 ring-1 ring-slate-900/5">
           <header className="flex items-start justify-between gap-3 bg-gradient-to-br from-brand-900 via-brand-800 to-teal-brand px-5 py-4 text-white">
             <div>
-              <p className="text-xs uppercase tracking-wide text-white/70">PNR</p>
+              <p className="text-xs uppercase tracking-wide text-white/70">{L.pnr}</p>
               <p className="font-mono text-2xl font-extrabold tracking-wider">{booking.pnr}</p>
             </div>
             <div className="text-right">
-              <p className="text-xs uppercase tracking-wide text-white/70">Travel date</p>
-              <p className="font-bold">{formatDay(istDateString(board.at), "long")}</p>
+              <p className="text-xs uppercase tracking-wide text-white/70">{L.travelDate}</p>
+              <p className="font-bold">{formatDay(istDateString(board.at), "long", locale)}</p>
             </div>
           </header>
 
@@ -97,13 +98,17 @@ export default async function BookingPage({ params, searchParams }: Props) {
             <div className="grid gap-4">
               <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
                 <div className="min-w-0">
-                  <p className="whitespace-nowrap text-2xl font-extrabold text-brand-900">{formatTime(board.at)}</p>
+                  <p className="whitespace-nowrap text-2xl font-extrabold text-brand-900">
+                    {formatTime(board.at, locale)}
+                  </p>
                   <p className="text-sm font-semibold">{board.stop.name}</p>
                   <p className="text-xs text-slate-500">{board.stop.landmark ?? board.stop.city}</p>
                 </div>
                 <p className="pt-2 text-xs text-slate-500">{formatDuration(minutes)}</p>
                 <div className="min-w-0 text-right">
-                  <p className="whitespace-nowrap text-2xl font-extrabold text-brand-900">{formatTime(drop.at)}</p>
+                  <p className="whitespace-nowrap text-2xl font-extrabold text-brand-900">
+                    {formatTime(drop.at, locale)}
+                  </p>
                   <p className="text-sm font-semibold">{drop.stop.name}</p>
                   <p className="text-xs text-slate-500">{drop.stop.landmark ?? drop.stop.city}</p>
                 </div>
@@ -112,9 +117,9 @@ export default async function BookingPage({ params, searchParams }: Props) {
               <table className="w-full text-left text-sm">
                 <thead className="text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="py-1 font-semibold">Seat</th>
-                    <th className="py-1 font-semibold">Passenger</th>
-                    <th className="py-1 text-right font-semibold">Fare</th>
+                    <th className="py-1 font-semibold">{L.seat}</th>
+                    <th className="py-1 font-semibold">{L.passenger}</th>
+                    <th className="py-1 text-right font-semibold">{L.fare}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -136,7 +141,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
                   {booking.flexi && (
                     <tr>
                       <td colSpan={2} className="pt-2 text-slate-600">
-                        Flexi (one free date change)
+                        {L.flexiLine}
                       </td>
                       <td className="pt-2 text-right">{formatPaise(booking.flexiPaise)}</td>
                     </tr>
@@ -144,13 +149,13 @@ export default async function BookingPage({ params, searchParams }: Props) {
                   {booking.rescheduledFromId && (
                     <tr>
                       <td colSpan={3} className="pt-2 text-xs text-slate-500">
-                        Moved from an earlier booking; fares were paid there.
+                        {L.movedNote}
                       </td>
                     </tr>
                   )}
                   <tr>
                     <td colSpan={2} className="pt-2 font-bold">
-                      {booking.rescheduledFromId ? "Paid for this change" : "Total"}
+                      {booking.rescheduledFromId ? L.paidForChange : L.total}
                     </td>
                     <td className="pt-2 text-right font-extrabold text-brand-900">{formatPaise(booking.totalPaise)}</td>
                   </tr>
@@ -164,17 +169,15 @@ export default async function BookingPage({ params, searchParams }: Props) {
                   className="rounded-2xl bg-white p-2 ring-1 ring-slate-200"
                   dangerouslySetInnerHTML={{ __html: qrSvg }}
                 />
-                <p className="mt-2 text-xs text-slate-500">Scan at boarding</p>
+                <p className="mt-2 text-xs text-slate-500">{L.scan}</p>
               </div>
             )}
           </div>
 
           {isConfirmed && (
             <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-slate-200 bg-leaf-50 px-5 py-3 text-sm">
-              <p className="font-semibold text-leaf-700">
-                🌱 About {co2} kg of tailpipe CO₂ avoided compared with a diesel coach
-              </p>
-              <p className="text-xs text-slate-500">Contact: +91 {booking.contactPhone}</p>
+              <p className="font-semibold text-leaf-700">{fmt(L.co2, { kg: co2 })}</p>
+              <p className="text-xs text-slate-500">{fmt(L.contact, { phone: booking.contactPhone })}</p>
             </footer>
           )}
         </article>
@@ -192,25 +195,21 @@ export default async function BookingPage({ params, searchParams }: Props) {
         )}
         {isConfirmed && (
           <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-900/5 sm:p-5 print:hidden">
-            <h2 className="font-bold text-brand-900">Keep your ticket handy</h2>
-            <p className="mt-1 text-slate-600">
-              Bookmark this page or add it to your home screen. It is your ticket, so share the link only with people
-              travelling with you.
-            </p>
+            <h2 className="font-bold text-brand-900">{L.keepTitle}</h2>
+            <p className="mt-1 text-slate-600">{L.keepBody}</p>
           </div>
         )}
         {isConfirmed && canChangeDate(booking) && (
           <div className="rounded-2xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-900/5 sm:p-5 print:hidden">
-            <h2 className="font-bold text-brand-900">Change travel date</h2>
+            <h2 className="font-bold text-brand-900">{L.changeTitle}</h2>
             <p className="mt-1 text-slate-600">
-              {booking.flexi ? "Free with your Flexi add-on." : "A small fee applies."} Possible up to{" "}
-              {CHANGE_CUTOFF_HOURS} hours before departure.
+              {booking.flexi ? L.changeFree : L.changeFee} {fmt(L.changeUntil, { h: CHANGE_CUTOFF_HOURS })}
             </p>
             <Link
               href={`/booking/${booking.pnr}/change?t=${t}`}
               className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-brand-800 px-4 font-bold text-white hover:bg-brand-900"
             >
-              Pick a new date
+              {L.pickDate}
             </Link>
           </div>
         )}
@@ -218,13 +217,21 @@ export default async function BookingPage({ params, searchParams }: Props) {
           <CancelPanel
             pnr={booking.pnr}
             token={t}
-            policy={policy.label}
-            refundLabel={formatPaise(Math.floor((booking.totalPaise * policy.percent) / 100))}
+            policy={
+              policy.percent === 90
+                ? tr.cancel.policy90
+                : policy.percent === 50
+                  ? tr.cancel.policy50
+                  : tr.cancel.policy0
+            }
+            refundLabel={formatPaise(
+              Math.floor((booking.seats.reduce((sum, s) => sum + s.farePaise, 0) * policy.percent) / 100),
+            )}
           />
         )}
         {!isConfirmed && !isPending && (
           <Link href="/" className="rounded-xl bg-brand-800 px-5 py-3 text-center font-bold text-white">
-            Search buses again
+            {L.searchAgain}
           </Link>
         )}
       </aside>

@@ -43,8 +43,8 @@ export function isoWeekday(date: string): number {
   return day === 0 ? 7 : day;
 }
 
-export function formatTime(at: Date): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatTime(at: Date, locale = "en"): string {
+  return new Intl.DateTimeFormat(`${locale}-IN`, {
     timeZone: TZ,
     hour: "numeric",
     minute: "2-digit",
@@ -52,8 +52,8 @@ export function formatTime(at: Date): string {
   }).format(at);
 }
 
-export function formatDay(date: string, style: "short" | "long" = "short"): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatDay(date: string, style: "short" | "long" = "short", locale = "en"): string {
+  return new Intl.DateTimeFormat(`${locale}-IN`, {
     timeZone: "UTC",
     weekday: style === "long" ? "long" : "short",
     day: "numeric",

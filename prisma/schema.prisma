@@ -197,6 +197,8 @@ model Booking {
   accessToken       String        @unique
   cancelledAt       DateTime?
   refundPaise       Int?
+  /// Language for this customer's messages: en, te or hi.
+  locale        String        @default("en")
   /// Flexi add-on: one free date change.
   flexi             Boolean       @default(false)
   flexiPaise        Int           @default(0)
@@ -294,6 +296,7 @@ model WaitlistEntry {
   toSeq       Int
   phone       String
   seats       Int       @default(1)
+  locale      String    @default("en")
   notifiedAt  DateTime?
   createdAt   DateTime  @default(now())
 

@@ -53,7 +53,7 @@ export async function changeOptions(booking: CustomerBooking, date: string) {
  */
 export async function changeDate(booking: CustomerBooking, scheduleId: string, date: string) {
   if (!canChangeDate(booking)) {
-    throw new BookingError(`Date changes close ${CHANGE_CUTOFF_HOURS} hours before departure.`);
+    throw new BookingError("changeClosed", { h: CHANGE_CUTOFF_HOURS });
   }
   const { board, drop } = ticketStops(booking);
   const ctx = await getTripContext(scheduleId, date, board.stop.slug, drop.stop.slug);
@@ -63,7 +63,7 @@ export async function changeDate(booking: CustomerBooking, scheduleId: string, d
     ctx.drop.slug !== drop.stop.slug ||
     ctx.schedule.routeId !== booking.trip.schedule.routeId
   ) {
-    throw new BookingError("That bus isn't available for this booking.");
+    throw new BookingError("changeUnavailable");
   }
 
   // An earlier unfinished attempt still holds the one-to-one link; clear it.
@@ -81,7 +81,7 @@ export async function changeDate(booking: CustomerBooking, scheduleId: string, d
   const free = seatCodes(ctx.seatMap).filter((c) => !taken.has(c));
   const keep = booking.seats.every((s) => !taken.has(s.seatCode));
   const assigned = keep ? booking.seats.map((s) => s.seatCode) : free.slice(0, booking.seats.length);
-  if (assigned.length < booking.seats.length) throw new BookingError("Not enough seats left on that bus.");
+  if (assigned.length < booking.seats.length) throw new BookingError("notEnoughSeats");
 
   const charge = changeCharge(booking, ctx.farePaise);
   const next = await createHeldBooking(
@@ -93,6 +93,7 @@ export async function changeDate(booking: CustomerBooking, scheduleId: string, d
       phone: booking.contactPhone,
       email: booking.contactEmail ?? "",
       flexi: false,
+      locale: booking.locale as "en" | "te" | "hi",
       passengers: booking.seats.map((s, i) => ({
         seat: assigned[i],
         name: s.passengerName,

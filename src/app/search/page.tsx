@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SearchForm } from "@/components/SearchForm";
 import { TripCard } from "@/components/TripCard";
+import { fmt, getDict } from "@/i18n";
 import { formatPaise } from "@/lib/money";
 import { dateSummaries, listPlaces, parsePlace, searchTrips, type SearchMode } from "@/lib/search";
 import { addDays, formatClock, formatDay, istDateString, isValidDateString, parseTime } from "@/lib/time";
@@ -14,7 +15,8 @@ export const metadata: Metadata = { title: "Search buses" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  const places = await listPlaces();
+  const [places, { t, locale }] = await Promise.all([listPlaces(), getDict()]);
+  const day = (d: string, style: "short" | "long" = "short") => formatDay(d, style, locale);
   const today = istDateString();
 
   const mode: SearchMode = params.mode === "depart" ? "depart" : "arrive";
@@ -45,16 +47,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-brand-900 px-4 py-3 text-white [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="block truncate font-bold">
-              {fromPlace?.label ?? "From"} → {toPlace?.label ?? "To"}
+              {fromPlace?.label ?? t.search.from} → {toPlace?.label ?? t.search.to}
             </span>
             <span className="block text-xs text-brand-100/80">
               {mode === "arrive"
-                ? `Reach by ${time !== null ? formatClock(time) : "end of day"}, ${formatDay(date, "long")}`
-                : `${formatDay(date, "long")}${time !== null ? `, after ${formatClock(time)}` : ""}`}
+                ? fmt(t.search.summaryReachBy, {
+                    time: time !== null ? formatClock(time) : t.search.endOfDay,
+                    date: day(date, "long"),
+                  })
+                : time !== null
+                  ? fmt(t.search.summaryAfter, { date: day(date, "long"), time: formatClock(time) })
+                  : day(date, "long")}
             </span>
           </span>
           <span className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold group-open:hidden">
-            Edit
+            {t.search.edit}
           </span>
         </summary>
         <div className="mt-3">
@@ -76,7 +83,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {result && (
         <>
           <nav
-            aria-label="Change date"
+            aria-label={t.search.changeDate}
             className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0"
           >
             {stripDates.map((d) => {
@@ -93,15 +100,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                       : "bg-white text-brand-900 ring-slate-900/5 hover:bg-leaf-50"
                   }`}
                 >
-                  <span className="font-semibold">{formatDay(d)}</span>
+                  <span className="font-semibold">{day(d)}</span>
                   <span className={`text-xs ${active ? "text-brand-950/80" : "text-slate-500"}`}>
-                    {sum?.minFarePaise != null ? `from ${formatPaise(sum.minFarePaise)}` : "No seats"}
+                    {sum?.minFarePaise != null
+                      ? fmt(t.search.fromFare, { fare: formatPaise(sum.minFarePaise) })
+                      : t.search.noSeats}
                   </span>
                   {sum && sum.buses > 0 && (
                     <span
                       className={`text-[11px] ${active ? "text-brand-950/70" : sum.seatsLeft < 20 ? "text-amber-700" : "text-slate-400"}`}
                     >
-                      {sum.buses} bus{sum.buses > 1 ? "es" : ""} · {sum.seatsLeft} seats
+                      {fmt(sum.buses === 1 ? t.search.busesSeatsOne : t.search.busesSeats, {
+                        buses: sum.buses,
+                        seats: sum.seatsLeft,
+                      })}
                     </span>
                   )}
                 </Link>
@@ -111,31 +123,34 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
           <p className="mb-3 text-sm text-slate-600">
             {result.options.length === 0
-              ? "No buses match."
+              ? t.search.noneMatch
               : mode === "arrive"
-                ? `${result.options.length} bus${result.options.length === 1 ? "" : "es"} get you there in time. The best fit is first.`
-                : `${result.options.length} bus${result.options.length === 1 ? "" : "es"} on ${formatDay(date, "long")}.`}
+                ? fmt(result.options.length === 1 ? t.search.arriveCountOne : t.search.arriveCount, {
+                    n: result.options.length,
+                  })
+                : fmt(result.options.length === 1 ? t.search.departCountOne : t.search.departCount, {
+                    n: result.options.length,
+                    date: day(date, "long"),
+                  })}
           </p>
 
           {result.options.length === 0 ? (
             <div className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-900/5">
-              <p className="font-bold text-brand-900">No buses for this search</p>
+              <p className="font-bold text-brand-900">{t.search.noneTitle}</p>
               <p className="mt-1 text-sm text-slate-600">
-                {mode === "arrive"
-                  ? "Try a later reach-by time, or switch to Leave on to see every bus that day."
-                  : "Try another date, or search by Reach by instead."}
+                {mode === "arrive" ? t.search.noneArrive : t.search.noneDepart}
               </p>
               <Link
                 href={linkFor(addDays(date, 1))}
                 className="mt-4 inline-block rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-bold text-white"
               >
-                Try {formatDay(addDays(date, 1))}
+                {fmt(t.search.tryDate, { date: day(addDays(date, 1)) })}
               </Link>
             </div>
           ) : (
             <div className="grid gap-3">
               {result.options.map((trip) => (
-                <TripCard key={trip.key} trip={trip} best={trip.key === result.bestKey} />
+                <TripCard key={trip.key} trip={trip} best={trip.key === result.bestKey} t={t.trip} locale={locale} />
               ))}
             </div>
           )}

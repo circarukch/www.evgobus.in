@@ -1,3 +1,5 @@
+import { dictFor, type Locale } from "@/i18n";
+import { fmt } from "@/i18n/fmt";
 import { db } from "@/lib/db";
 import { formatPaise } from "@/lib/money";
 import { formatDay, formatTime, istDateString, istInstant } from "@/lib/time";
@@ -54,13 +56,16 @@ async function fanOut(
   );
 }
 
-export async function sendOtp(phone: string, code: string) {
+const smsFor = (locale: string) => dictFor((["en", "te", "hi"].includes(locale) ? locale : "en") as Locale).sms;
+
+export async function sendOtp(phone: string, code: string, locale = "en") {
   await deliver({
     channel: "sms",
     to: phone,
     template: "login_otp",
+    locale,
     vars: { code },
-    text: `${code} is your EVGO Bus login code. It expires in 10 minutes. Do not share it with anyone.`,
+    text: fmt(smsFor(locale).otp, { code }),
   });
 }
 
@@ -82,8 +87,8 @@ async function bookingSummary(bookingId: string) {
     link: `${siteUrl()}/booking/${b.pnr}?t=${b.accessToken}`,
     vars: {
       pnr: b.pnr,
-      date: formatDay(istDateString(boardAt)),
-      time: formatTime(boardAt),
+      date: formatDay(istDateString(boardAt), "short", b.locale),
+      time: formatTime(boardAt, b.locale),
       from: `${board.stop.name}, ${board.stop.city}`,
       to: `${drop.stop.name}, ${drop.stop.city}`,
       seats: b.seats.map((s) => s.seatCode).join(", "),
@@ -96,9 +101,10 @@ export async function sendBookingConfirmed(bookingId: string) {
   await fanOut(
     {
       template: "ticket_confirmed",
+      locale: b.locale,
       vars: { ...vars, link },
-      subject: `Your EVGO Bus ticket ${b.pnr}`,
-      text: `EVGO Bus ticket ${b.pnr} confirmed. ${vars.date} ${vars.time} from ${vars.from} to ${vars.to}. Seats ${vars.seats}. Ticket: ${link}`,
+      subject: fmt(smsFor(b.locale).confirmedSubject, { pnr: b.pnr }),
+      text: fmt(smsFor(b.locale).confirmed, { ...vars, link }),
     },
     { phone: b.contactPhone, email: b.contactEmail },
     b.id,
@@ -111,9 +117,10 @@ export async function sendBookingCancelled(bookingId: string) {
   await fanOut(
     {
       template: "ticket_cancelled",
+      locale: b.locale,
       vars: { pnr: b.pnr, date: vars.date, refund },
-      subject: `EVGO Bus booking ${b.pnr} cancelled`,
-      text: `EVGO Bus booking ${b.pnr} for ${vars.date} is cancelled. Refund: ${refund}, to your original payment method in 5 to 7 working days.`,
+      subject: fmt(smsFor(b.locale).cancelledSubject, { pnr: b.pnr }),
+      text: fmt(smsFor(b.locale).cancelled, { pnr: b.pnr, date: vars.date, refund }),
     },
     { phone: b.contactPhone, email: b.contactEmail },
     b.id,
@@ -123,12 +130,14 @@ export async function sendBookingCancelled(bookingId: string) {
 export async function sendWaitlistOpen(
   phone: string,
   info: { date: string; time: string; from: string; to: string; link: string },
+  locale = "en",
 ) {
   await fanOut(
     {
       template: "waitlist_open",
+      locale,
       vars: info,
-      text: `Good news: seats opened up on the EVGO bus ${info.date} ${info.time}, ${info.from} to ${info.to}. Book now: ${info.link}`,
+      text: fmt(smsFor(locale).waitlist, info),
     },
     { phone },
     undefined,

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { errorText, getLocale, type ErrorCode } from "@/i18n";
 import { normalisePhone } from "@/lib/auth";
 import { BookingError, bookingSchema, createHeldBooking } from "@/lib/booking";
 import { getTripContext } from "@/lib/trips";
@@ -18,6 +19,7 @@ export async function createBookingAction(_prev: BookState, form: FormData): Pro
     phone: String(form.get("phone") ?? ""),
     email: String(form.get("email") ?? ""),
     flexi: form.get("flexi") === "on",
+    locale: await getLocale(),
     passengers: seats.map((seat) => ({
       seat,
       name: form.get(`name_${seat}`),
@@ -34,9 +36,9 @@ export async function createBookingAction(_prev: BookState, form: FormData): Pro
         first === "passengers" && typeof index === "number" && field
           ? `${String(field)}_${seats[index]}`
           : String(first);
-      fieldErrors[key] ??= issue.message;
+      fieldErrors[key] ??= await errorText(issue.message as ErrorCode);
     }
-    return { error: "Please check the highlighted details.", fieldErrors };
+    return { error: await errorText("checkFields"), fieldErrors };
   }
 
   let target: string;
@@ -44,9 +46,9 @@ export async function createBookingAction(_prev: BookState, form: FormData): Pro
     const booking = await createHeldBooking(parsed.data);
     target = `/booking/${booking.pnr}?t=${booking.accessToken}`;
   } catch (e) {
-    if (e instanceof BookingError) return { error: e.message };
+    if (e instanceof BookingError) return { error: await errorText(e.code, e.vars) };
     console.error("createBooking failed", e);
-    return { error: "Something went wrong while holding your seats. Please try again." };
+    return { error: await errorText("holdFailed") };
   }
   redirect(target);
 }
@@ -57,15 +59,15 @@ export async function joinWaitlistAction(
 ): Promise<{ ok?: boolean; error?: string }> {
   const phone = normalisePhone(String(form.get("phone") ?? ""));
   const seats = Number(form.get("seats") ?? 1);
-  if (!phone) return { error: "Enter a 10-digit Indian mobile number." };
-  if (!Number.isInteger(seats) || seats < 1 || seats > 6) return { error: "Choose 1 to 6 seats." };
+  if (!phone) return { error: await errorText("phone") };
+  if (!Number.isInteger(seats) || seats < 1 || seats > 6) return { error: await errorText("seatsRange") };
   const ctx = await getTripContext(
     String(form.get("scheduleId")),
     String(form.get("serviceDate")),
     String(form.get("from")),
     String(form.get("to")),
   );
-  if (!ctx || !ctx.bookingOpen) return { error: "This bus is no longer taking bookings." };
+  if (!ctx || !ctx.bookingOpen) return { error: await errorText("notTaking") };
   await joinWaitlist({
     scheduleId: ctx.schedule.id,
     serviceDate: ctx.serviceDate,
@@ -75,6 +77,7 @@ export async function joinWaitlistAction(
     toSeq: ctx.drop.sequence,
     phone,
     seats,
+    locale: await getLocale(),
   });
   return { ok: true };
 }

@@ -3,6 +3,8 @@
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createBookingAction, type BookState } from "@/app/book/actions";
+import { useI18n } from "@/i18n/client";
+import { fmt } from "@/i18n/fmt";
 import type { SeatMap } from "@/lib/trips";
 
 export type StopOption = { slug: string; name: string; city: string; time: string };
@@ -33,6 +35,8 @@ const input =
 const label = "block text-xs font-semibold uppercase tracking-wide text-slate-500";
 
 export function SeatPicker(props: Props) {
+  const { t: dict } = useI18n();
+  const t = dict.seat;
   const router = useRouter();
   const pathname = usePathname();
   const [state, action, pending] = useActionState<BookState, FormData>(createBookingAction, {});
@@ -88,7 +92,7 @@ export function SeatPicker(props: Props) {
       <div className="grid gap-5">
         <section className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 min-[420px]:grid-cols-2 sm:p-5">
           <label className="block">
-            <span className={label}>Boarding point</span>
+            <span className={label}>{t.boarding}</span>
             <select
               className={input}
               value={props.board.slug}
@@ -102,7 +106,7 @@ export function SeatPicker(props: Props) {
             </select>
           </label>
           <label className="block">
-            <span className={label}>Dropping point</span>
+            <span className={label}>{t.dropping}</span>
             <select
               className={input}
               value={props.drop.slug}
@@ -123,26 +127,27 @@ export function SeatPicker(props: Props) {
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="seat-heading" className="font-bold text-brand-900">
-              Choose seats <span className="font-normal text-slate-500">(up to {props.maxSeats})</span>
+              {t.choose} <span className="font-normal text-slate-500">{fmt(t.upTo, { n: props.maxSeats })}</span>
             </h2>
-            <p className="text-sm font-semibold text-brand-900">{inr(props.farePaise)} per seat</p>
+            <p className="text-sm font-semibold text-brand-900">{fmt(t.perSeat, { fare: inr(props.farePaise) })}</p>
           </div>
 
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
             <li className="flex items-center gap-1.5">
               <span className="h-4 w-4 rounded border-2 border-brand-700 bg-white" />
-              Available
+              {t.available}
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-4 w-4 rounded bg-leaf-500" />
-              Selected
+              {t.selected}
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-4 w-4 rounded bg-slate-200" />
-              Booked
+              {t.booked}
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold text-brand-800">W</span>Window
+              <span className="text-[10px] font-bold text-brand-800">W</span>
+              {t.window}
             </li>
           </ul>
 
@@ -152,14 +157,14 @@ export function SeatPicker(props: Props) {
               className="mx-auto mt-4 w-full max-w-xs rounded-3xl border-2 border-slate-200 p-3 pt-2"
             >
               <div className="mb-2 flex items-center justify-between border-b border-dashed border-slate-200 pb-2 text-xs text-slate-500">
-                <span>Front</span>
+                <span>{t.front}</span>
                 <svg
                   viewBox="0 0 24 24"
                   className="h-6 w-6 text-slate-400"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
-                  aria-label="Driver"
+                  aria-label={t.driver}
                 >
                   <circle cx="12" cy="12" r="9" />
                   <circle cx="12" cy="12" r="2" />
@@ -179,7 +184,7 @@ export function SeatPicker(props: Props) {
                           type="button"
                           disabled={isTaken || !props.bookingOpen}
                           aria-pressed={isSel}
-                          aria-label={`Seat ${seat.code}${seat.type === "window" ? ", window" : ""}${isTaken ? ", booked" : ""}`}
+                          aria-label={`${fmt(t.seatAria, { code: seat.code })}${seat.type === "window" ? t.windowAria : ""}${isTaken ? t.bookedAria : ""}`}
                           onClick={() => toggle(seat.code)}
                           className={`relative grid aspect-square min-h-11 place-items-center rounded-lg text-xs font-bold transition ${
                             isTaken
@@ -201,9 +206,7 @@ export function SeatPicker(props: Props) {
               </div>
             </div>
           ))}
-          {limitHit && (
-            <p className="mt-3 text-sm text-amber-700">You can book up to {props.maxSeats} seats at a time.</p>
-          )}
+          {limitHit && <p className="mt-3 text-sm text-amber-700">{fmt(t.limit, { n: props.maxSeats })}</p>}
           {errors.passengers && <p className="mt-3 text-sm text-red-600">{errors.passengers}</p>}
         </section>
       </div>
@@ -211,16 +214,17 @@ export function SeatPicker(props: Props) {
       <div className="grid gap-5 lg:sticky lg:top-20">
         {selected.length > 0 && (
           <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-900/5 sm:p-5">
-            <h2 className="font-bold text-brand-900">Passengers</h2>
+            <h2 className="font-bold text-brand-900">{t.passengers}</h2>
             <div className="mt-3 grid gap-4">
               {selected.map((seat, i) => (
                 <fieldset key={seat} className="grid grid-cols-[1fr_5rem] gap-3 rounded-xl bg-brand-50 p-3">
-                  <legend className="sr-only">Passenger for seat {seat}</legend>
+                  <legend className="sr-only">{fmt(t.seatN, { code: seat })}</legend>
                   <p className="col-span-2 text-sm font-bold text-brand-900">
-                    Seat {seat} {i === 0 && <span className="font-normal text-slate-500">· primary traveller</span>}
+                    {fmt(t.seatN, { code: seat })}{" "}
+                    {i === 0 && <span className="font-normal text-slate-500">{t.primary}</span>}
                   </p>
                   <label className="block">
-                    <span className={label}>Full name</span>
+                    <span className={label}>{t.fullName}</span>
                     <input
                       name={`name_${seat}`}
                       autoComplete={i === 0 ? "name" : "off"}
@@ -235,7 +239,7 @@ export function SeatPicker(props: Props) {
                     )}
                   </label>
                   <label className="block">
-                    <span className={label}>Age</span>
+                    <span className={label}>{t.age}</span>
                     <input
                       name={`age_${seat}`}
                       type="number"
@@ -247,13 +251,17 @@ export function SeatPicker(props: Props) {
                       aria-invalid={Boolean(errors[`age_${seat}`])}
                     />
                   </label>
-                  <div className="col-span-2" role="radiogroup" aria-label={`Gender for seat ${seat}`}>
-                    <span className={label}>Gender</span>
+                  <div
+                    className="col-span-2"
+                    role="radiogroup"
+                    aria-label={`${t.gender} · ${fmt(t.seatN, { code: seat })}`}
+                  >
+                    <span className={label}>{t.gender}</span>
                     <div className="mt-1 grid grid-cols-3 gap-2">
                       {[
-                        ["F", "Female"],
-                        ["M", "Male"],
-                        ["X", "Other"],
+                        ["F", t.female],
+                        ["M", t.male],
+                        ["X", t.other],
                       ].map(([v, l]) => (
                         <label key={v} className="cursor-pointer">
                           <input type="radio" name={`gender_${seat}`} value={v} required className="peer sr-only" />
@@ -268,17 +276,17 @@ export function SeatPicker(props: Props) {
               ))}
             </div>
 
-            <h2 className="mt-5 font-bold text-brand-900">Contact for the ticket</h2>
+            <h2 className="mt-5 font-bold text-brand-900">{t.contact}</h2>
             <div className="mt-3 grid gap-3 min-[420px]:grid-cols-2 lg:grid-cols-1">
               <label className="block">
-                <span className={label}>Mobile number</span>
+                <span className={label}>{t.mobile}</span>
                 <input
                   name="phone"
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
                   required
-                  placeholder="10-digit mobile"
+                  placeholder={t.mobilePh}
                   defaultValue={props.phone}
                   className={input}
                   aria-invalid={Boolean(errors.phone)}
@@ -286,7 +294,7 @@ export function SeatPicker(props: Props) {
                 {errors.phone && <span className="mt-1 block text-xs text-red-600">{errors.phone}</span>}
               </label>
               <label className="block">
-                <span className={label}>Email (optional)</span>
+                <span className={label}>{t.email}</span>
                 <input
                   name="email"
                   type="email"
@@ -308,10 +316,8 @@ export function SeatPicker(props: Props) {
                 className="mt-1 h-5 w-5 accent-leaf-500"
               />
               <span className="text-sm">
-                <span className="font-bold text-brand-900">Add Flexi for {inr(props.flexiPaise)} per seat</span>
-                <span className="block text-slate-600">
-                  Change your travel date once for free, up to 6 hours before departure.
-                </span>
+                <span className="font-bold text-brand-900">{fmt(t.flexiTitle, { fare: inr(props.flexiPaise) })}</span>
+                <span className="block text-slate-600">{t.flexiBody}</span>
               </span>
             </label>
           </section>
@@ -327,8 +333,8 @@ export function SeatPicker(props: Props) {
             <div>
               <p className="text-xs text-slate-500">
                 {selected.length === 0
-                  ? "No seats selected"
-                  : `${selected.length} seat${selected.length > 1 ? "s" : ""}: ${selected.join(", ")}${flexi ? " · Flexi" : ""}`}
+                  ? t.noSeatsSel
+                  : `${fmt(selected.length === 1 ? t.oneSeat : t.nSeats, { n: selected.length, list: selected.join(", ") })}${flexi ? " · Flexi" : ""}`}
               </p>
               <p className="text-xl font-extrabold text-brand-900">{inr(total)}</p>
             </div>
@@ -337,10 +343,10 @@ export function SeatPicker(props: Props) {
               disabled={selected.length === 0 || pending || !props.bookingOpen}
               className="min-h-12 rounded-xl bg-leaf-500 px-5 text-base font-bold text-brand-950 shadow-lg shadow-leaf-500/30 transition hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {pending ? "Holding seats…" : "Continue to pay"}
+              {pending ? t.holding : t.continue}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">Seats are held for 10 minutes while you pay.</p>
+          <p className="mt-1 text-[11px] text-slate-500">{t.heldNote}</p>
         </div>
       </div>
     </form>

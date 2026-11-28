@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { errorText, getLocale } from "@/i18n";
 import { logout, normalisePhone, requestOtp, verifyOtp } from "@/lib/auth";
 
 export type LoginState = { step: "phone" | "code"; phone?: string; error?: string; testCode?: string };
@@ -16,18 +17,18 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
 
   if (step === "phone" || resend) {
     const phone = normalisePhone(String(form.get("phone") ?? prev.phone ?? ""));
-    if (!phone) return { step: "phone", error: "Enter a 10-digit Indian mobile number." };
-    const res = await requestOtp(phone);
-    if (!res.ok) return { step: prev.step, phone, error: res.message };
+    if (!phone) return { step: "phone", error: await errorText("phone") };
+    const res = await requestOtp(phone, await getLocale());
+    if (!res.ok) return { step: prev.step, phone, error: await errorText(res.code, res.vars) };
     return { step: "code", phone, testCode: res.testCode };
   }
 
   const phone = normalisePhone(String(form.get("phone") ?? ""));
   const code = String(form.get("code") ?? "").replace(/\D/g, "");
-  if (!phone) return { step: "phone", error: "Enter your mobile number again." };
-  if (code.length !== 6) return { ...prev, step: "code", phone, error: "Enter the 6-digit code." };
+  if (!phone) return { step: "phone", error: await errorText("phoneAgain") };
+  if (code.length !== 6) return { ...prev, step: "code", phone, error: await errorText("otpLength") };
   const res = await verifyOtp(phone, code);
-  if (!res.ok) return { ...prev, step: "code", phone, error: res.message };
+  if (!res.ok) return { ...prev, step: "code", phone, error: await errorText(res.code) };
   redirect(safeNext(form.get("next")));
 }
 

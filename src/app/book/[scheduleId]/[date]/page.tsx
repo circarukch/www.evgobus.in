@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SeatPicker, type StopOption } from "@/components/SeatPicker";
 import { WaitlistForm } from "@/components/WaitlistForm";
+import { fmt, getDict } from "@/i18n";
 import { currentUser } from "@/lib/auth";
 import { FLEXI_PAISE_PER_SEAT } from "@/lib/booking";
 import { MAX_SEATS_PER_BOOKING, getTripContext } from "@/lib/trips";
@@ -21,36 +22,36 @@ export default async function BookPage({ params, searchParams }: Props) {
   const { from, to } = await searchParams;
   const ctx = await getTripContext(scheduleId, date, from, to);
   if (!ctx) notFound();
-  const user = await currentUser();
+  const [user, { t, locale }] = await Promise.all([currentUser(), getDict()]);
   const full = ctx.taken.length >= ctx.seatCount;
 
   const opt = (s: (typeof ctx.stops)[number]): StopOption => ({
     slug: s.slug,
     name: s.name,
     city: s.city,
-    time: formatTime(s.at),
+    time: formatTime(s.at, locale),
   });
   const minutes = Math.round((ctx.drop.at.getTime() - ctx.board.at.getTime()) / 60_000);
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
       <Link href="/" className="text-sm font-semibold text-brand-800 hover:underline">
-        ← New search
+        {t.seat.newSearch}
       </Link>
       <header className="mt-2 rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-teal-brand p-4 text-white sm:p-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-white/70">
-          {formatDay(istDateString(ctx.board.at), "long")} · EVGO electric coach
+          {formatDay(istDateString(ctx.board.at), "long", locale)} · {t.seat.coach}
         </p>
         <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="min-w-0">
-            <p className="whitespace-nowrap text-xl font-extrabold sm:text-2xl">{formatTime(ctx.board.at)}</p>
+            <p className="whitespace-nowrap text-xl font-extrabold sm:text-2xl">{formatTime(ctx.board.at, locale)}</p>
             <p className="truncate text-sm text-white/85">
               {ctx.board.name}, {ctx.board.city}
             </p>
           </div>
           <p className="text-center text-xs text-white/80">{formatDuration(minutes)}</p>
           <div className="min-w-0 text-right">
-            <p className="whitespace-nowrap text-xl font-extrabold sm:text-2xl">{formatTime(ctx.drop.at)}</p>
+            <p className="whitespace-nowrap text-xl font-extrabold sm:text-2xl">{formatTime(ctx.drop.at, locale)}</p>
             <p className="truncate text-sm text-white/85">
               {ctx.drop.name}, {ctx.drop.city}
             </p>
@@ -58,15 +59,15 @@ export default async function BookPage({ params, searchParams }: Props) {
         </div>
         {ctx.hubs.length > 0 && (
           <p className="mt-3 text-xs text-white/85">
-            Charging break: {ctx.hubs.map((h) => `${h.haltMinutes} min at ${h.name}`).join(", ")}
+            {fmt(t.seat.chargingBreak, {
+              list: ctx.hubs.map((h) => fmt(t.seat.hubItem, { min: h.haltMinutes, hub: h.name })).join(", "),
+            })}
           </p>
         )}
       </header>
 
       {!ctx.bookingOpen && (
-        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Online booking for this bus has closed. Please choose another departure.
-        </p>
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{t.seat.closed}</p>
       )}
 
       {full && ctx.bookingOpen && (

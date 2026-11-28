@@ -13,11 +13,19 @@ import type { Channel, OutgoingMessage, Provider } from "./provider";
  * - Email: verify a sending domain (MSG91_EMAIL_DOMAIN, MSG91_EMAIL_FROM) and
  *   create templates; IDs go in MSG91_EMAIL_TEMPLATE_<NAME>.
  *
+ * Languages: for Telugu or Hindi, add the same template in that language and
+ * set e.g. MSG91_SMS_TEMPLATE_TICKET_CONFIRMED_TE; without it the default
+ * (English) template is used. WhatsApp templates are looked up by name and
+ * language code (en, te, hi).
+ *
  * Request shapes follow MSG91's v5 API docs; re-check them against the
  * dashboard's API samples when the account is created.
  */
 const env = (k: string) => process.env[k]?.trim() || undefined;
-const templateEnv = (prefix: string, template: string) => env(`${prefix}_${template.toUpperCase()}`);
+/** Language-specific template (e.g. ..._TICKET_CONFIRMED_TE) when set, else the default one. */
+const templateEnv = (prefix: string, template: string, locale = "en") =>
+  (locale !== "en" ? env(`${prefix}_${template.toUpperCase()}_${locale.toUpperCase()}`) : undefined) ??
+  env(`${prefix}_${template.toUpperCase()}`);
 
 async function post(url: string, body: unknown) {
   const res = await fetch(url, {
@@ -54,7 +62,7 @@ export const msg91Provider: Provider = {
     const values = orderedVars(msg.vars);
 
     if (msg.channel === "sms") {
-      const templateId = templateEnv("MSG91_SMS_TEMPLATE", msg.template);
+      const templateId = templateEnv("MSG91_SMS_TEMPLATE", msg.template, msg.locale);
       if (!templateId) throw new Error(`No MSG91 SMS template configured for ${msg.template}`);
       const recipient: Record<string, string> = { mobiles: `91${msg.to}` };
       values.forEach((v, i) => (recipient[`var${i + 1}`] = v));
@@ -77,7 +85,7 @@ export const msg91Provider: Provider = {
           type: "template",
           template: {
             name: msg.template,
-            language: { code: "en", policy: "deterministic" },
+            language: { code: msg.locale ?? "en", policy: "deterministic" },
             to_and_components: [{ to: [`91${msg.to}`], components }],
           },
         },
@@ -85,7 +93,7 @@ export const msg91Provider: Provider = {
       return;
     }
 
-    const templateId = templateEnv("MSG91_EMAIL_TEMPLATE", msg.template);
+    const templateId = templateEnv("MSG91_EMAIL_TEMPLATE", msg.template, msg.locale);
     if (!templateId) throw new Error(`No MSG91 email template configured for ${msg.template}`);
     await post("https://control.msg91.com/api/v5/email/send", {
       recipients: [{ to: [{ email: msg.to }], variables: msg.vars }],

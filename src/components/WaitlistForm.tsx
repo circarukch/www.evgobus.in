@@ -2,10 +2,14 @@
 
 import { useActionState } from "react";
 import { joinWaitlistAction } from "@/app/book/actions";
+import { useI18n } from "@/i18n/client";
+import { fmt } from "@/i18n/fmt";
 
 type Props = { scheduleId: string; serviceDate: string; from: string; to: string; phone?: string };
 
 export function WaitlistForm(props: Props) {
+  const { t: dict } = useI18n();
+  const t = dict.waitlist;
   const [state, action, pending] = useActionState(joinWaitlistAction, {});
   if (state.ok) {
     return (
@@ -13,7 +17,7 @@ export function WaitlistForm(props: Props) {
         className="rounded-2xl bg-leaf-50 p-4 text-sm font-semibold text-leaf-700 ring-1 ring-leaf-500/30"
         role="status"
       >
-        You&rsquo;re on the list. We&rsquo;ll send an SMS and WhatsApp the moment seats open up on this bus.
+        {t.done}
       </p>
     );
   }
@@ -23,8 +27,8 @@ export function WaitlistForm(props: Props) {
       <input type="hidden" name="serviceDate" value={props.serviceDate} />
       <input type="hidden" name="from" value={props.from} />
       <input type="hidden" name="to" value={props.to} />
-      <h2 className="font-bold text-brand-900">This bus is full for your journey</h2>
-      <p className="mt-1 text-sm text-slate-600">Leave your number and we&rsquo;ll alert you if seats free up.</p>
+      <h2 className="font-bold text-brand-900">{t.title}</h2>
+      <p className="mt-1 text-sm text-slate-600">{t.body}</p>
       <div className="mt-3 grid grid-cols-[1fr_6rem] gap-3">
         <input
           name="phone"
@@ -32,20 +36,20 @@ export function WaitlistForm(props: Props) {
           inputMode="numeric"
           autoComplete="tel-national"
           required
-          placeholder="10-digit mobile"
+          placeholder={dict.seat.mobilePh}
           defaultValue={props.phone}
-          aria-label="Mobile number"
+          aria-label={dict.seat.mobile}
           className="rounded-xl border border-slate-200 px-3 py-2.5 text-base shadow-sm"
         />
         <select
           name="seats"
           defaultValue="1"
-          aria-label="Seats needed"
+          aria-label={t.seatsNeeded}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base shadow-sm"
         >
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <option key={n} value={n}>
-              {n} seat{n > 1 ? "s" : ""}
+              {n === 1 ? t.seatsOne : fmt(t.seats, { n })}
             </option>
           ))}
         </select>
@@ -55,7 +59,7 @@ export function WaitlistForm(props: Props) {
         disabled={pending}
         className="mt-3 min-h-11 w-full rounded-xl bg-brand-800 px-4 font-bold text-white disabled:opacity-50"
       >
-        {pending ? "Adding…" : "Alert me"}
+        {pending ? t.adding : t.button}
       </button>
     </form>
   );

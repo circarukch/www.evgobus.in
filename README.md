@@ -53,6 +53,10 @@ npm run dev                   # http://localhost:3000
 
 Checks: `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run check:race` (fires 8 simultaneous holds on one seat; exactly one must win).
 
+## Languages
+
+Strings live in `src/i18n/en.ts`, `te.ts` and `hi.ts`; TypeScript makes sure all three have the same keys. The Telugu and Hindi text was machine-drafted and needs a native speaker's review before launch. Stop and city names come from the database and stay in English for now.
+
 ## Messages and login
 
 SMS, WhatsApp and email go through MSG91 (`src/lib/notify/msg91.ts`). Any other provider can replace it by implementing the small `Provider` interface in `src/lib/notify/provider.ts`. Without `MSG91_AUTH_KEY`, messages are only written to the server log and to the `NotificationLog` table. `OTP_TEST_MODE=true` then shows login codes on screen. Set `AUTH_SECRET` in production.

@@ -18,6 +18,7 @@ async function main() {
       phone: `98765000${String(i).padStart(2, "0")}`,
       email: "",
       flexi: false,
+      locale: "en",
       passengers: [{ seat: "9C", name: `Racer ${i}`, age: 30, gender: "M" }],
     }).then(
       () => "ok",

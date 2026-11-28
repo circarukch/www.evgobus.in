@@ -1,5 +1,6 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import type { ErrorCode } from "@/i18n";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { background } from "@/lib/background";
@@ -30,15 +31,23 @@ function newPnr() {
   return s;
 }
 
-export class BookingError extends Error {}
+/** A problem the customer can act on. `code` is a key of the errors dictionary. */
+export class BookingError extends Error {
+  constructor(
+    public code: ErrorCode,
+    public vars: Record<string, string | number> = {},
+  ) {
+    super(code);
+  }
+}
 
 /** Flexi add-on price per seat: one free date change. */
 export const FLEXI_PAISE_PER_SEAT = 4900;
 
 export const passengerSchema = z.object({
   seat: z.string().min(1).max(8),
-  name: z.string().trim().min(2, "Enter the passenger's name").max(60),
-  age: z.coerce.number().int().min(1, "Enter a valid age").max(110, "Enter a valid age"),
+  name: z.string().trim().min(2, "name").max(60),
+  age: z.coerce.number().int().min(1, "age").max(110, "age"),
   gender: z.enum(["F", "M", "X"]),
 });
 
@@ -50,10 +59,11 @@ export const bookingSchema = z.object({
   phone: z
     .string()
     .transform((s) => s.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, ""))
-    .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit Indian mobile number")),
-  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email")]).optional(),
-  passengers: z.array(passengerSchema).min(1, "Pick at least one seat").max(MAX_SEATS_PER_BOOKING),
+    .pipe(z.string().regex(/^[6-9]\d{9}$/, "phone")),
+  email: z.union([z.literal(""), z.string().trim().email("email")]).optional(),
+  passengers: z.array(passengerSchema).min(1, "pickSeat").max(MAX_SEATS_PER_BOOKING),
   flexi: z.boolean().default(false),
+  locale: z.enum(["en", "te", "hi"]).default("en"),
 });
 
 export type BookingInput = z.infer<typeof bookingSchema>;
@@ -110,18 +120,18 @@ export async function createHeldBooking(
   opts: { rescheduledFromId?: string; chargePaise?: number } = {},
 ) {
   const ctx = await getTripContext(input.scheduleId, input.serviceDate, input.from, input.to);
-  if (!ctx) throw new BookingError("This bus is no longer available. Please search again.");
+  if (!ctx) throw new BookingError("busGone");
   if (ctx.board.slug !== input.from || ctx.drop.slug !== input.to) {
-    throw new BookingError("Those boarding and dropping points don't match this bus.");
+    throw new BookingError("pointsMismatch");
   }
   if (!ctx.bookingOpen) {
-    throw new BookingError(`Booking closes ${BOOKING_CUTOFF_MINUTES} minutes before departure.`);
+    throw new BookingError("cutoff", { min: BOOKING_CUTOFF_MINUTES });
   }
 
   const codes = input.passengers.map((p) => p.seat);
-  if (new Set(codes).size !== codes.length) throw new BookingError("Each passenger needs a different seat.");
+  if (new Set(codes).size !== codes.length) throw new BookingError("dupSeat");
   const valid = new Set(seatCodes(ctx.seatMap));
-  if (codes.some((c) => !valid.has(c))) throw new BookingError("One of the seats doesn't exist on this bus.");
+  if (codes.some((c) => !valid.has(c))) throw new BookingError("badSeat");
 
   const serviceDate = new Date(`${input.serviceDate}T00:00:00Z`);
   const departAt = ctx.stops[0].at;
@@ -132,12 +142,12 @@ export async function createHeldBooking(
   return db.$transaction(async (tx) => {
     await lockTrip(tx, tripId);
     const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
-    if (trip.status === "CANCELLED") throw new BookingError("This trip has been cancelled.");
+    if (trip.status === "CANCELLED") throw new BookingError("tripCancelled");
 
     const taken = await takenSeats(tx, trip.id, ctx.board.sequence, ctx.drop.sequence);
     const clash = codes.filter((c) => taken.has(c));
     if (clash.length) {
-      throw new BookingError(`Seat ${clash.join(", ")} was just taken by someone else. Please pick another.`);
+      throw new BookingError("seatTaken", { seats: clash.join(", ") });
     }
 
     const user = await tx.user.upsert({
@@ -161,6 +171,7 @@ export async function createHeldBooking(
         totalPaise:
           opts.chargePaise ?? (ctx.farePaise + (input.flexi ? FLEXI_PAISE_PER_SEAT : 0)) * input.passengers.length,
         flexi: input.flexi,
+        locale: input.locale,
         flexiPaise: input.flexi ? FLEXI_PAISE_PER_SEAT * input.passengers.length : 0,
         rescheduledFromId: opts.rescheduledFromId,
         holdExpiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000),
@@ -294,8 +305,8 @@ export async function cancelBooking(bookingId: string, boardAt: Date) {
     background(() => notifyWaitlist(bookingId));
     return { refundPaise: 0 };
   }
-  if (booking.status !== "CONFIRMED") throw new BookingError("This booking can't be cancelled.");
-  if (boardAt.getTime() <= Date.now()) throw new BookingError("This bus has already left.");
+  if (booking.status !== "CONFIRMED") throw new BookingError("cantCancel");
+  if (boardAt.getTime() <= Date.now()) throw new BookingError("departed");
 
   const { percent } = refundPolicy(boardAt);
   const refundPaise = Math.floor((refundableBase(booking.seats) * percent) / 100);
