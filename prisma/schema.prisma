@@ -39,6 +39,7 @@ model Route {
   stops     RouteStop[]
   fares     Fare[]
   schedules Schedule[]
+  passes    PassProduct[]
 }
 
 /// A stop on a route, with its offset from the route's first departure.
@@ -173,9 +174,10 @@ model User {
 
   agent Agent? @relation(fields: [agentId], references: [id])
 
-  bookings Booking[]
-  sessions Session[]
-  audits   AuditLog[]
+  bookings   Booking[]
+  sessions   Session[]
+  audits     AuditLog[]
+  userPasses UserPass[]
 }
 
 enum BookingStatus {
@@ -228,6 +230,10 @@ model Booking {
   milesEarned          Int           @default(0)
   /// True once spent miles have been given back (cancelled or lapsed).
   milesReturned        Boolean       @default(false)
+  /// A pass used on this booking: a commuter ride or a student/senior discount on one seat.
+  userPassId           String?
+  passDiscountPaise    Int           @default(0)
+  userPass             UserPass?     @relation(fields: [userPassId], references: [id])
   agent                Agent?        @relation(fields: [agentId], references: [id])
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
@@ -275,7 +281,9 @@ enum PaymentStatus {
 
 model Payment {
   id                String        @id @default(cuid())
-  bookingId         String
+  /// A payment is for a booking or for a pass.
+  bookingId         String?
+  userPassId        String?
   provider          String        @default("razorpay")
   providerOrderId   String        @unique
   providerPaymentId String?
@@ -285,7 +293,8 @@ model Payment {
   raw               Json?
   createdAt         DateTime      @default(now())
 
-  booking Booking @relation(fields: [bookingId], references: [id])
+  booking  Booking?  @relation(fields: [bookingId], references: [id])
+  userPass UserPass? @relation(fields: [userPassId], references: [id])
 }
 
 /// One-time login codes. Only a hash of the code is stored.
@@ -445,4 +454,68 @@ model MilesLedger {
 
   @@index([userId, createdAt])
   @@index([bookingId, kind])
+}
+
+enum PassKind {
+  COMMUTER
+  STUDENT
+  SENIOR
+}
+
+/// A pass EVGO sells. Commuter passes are ride packs; student and senior passes are discount cards.
+model PassProduct {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  kind              PassKind
+  description       String
+  pricePaise        Int
+  validDays         Int
+  /// Commuter: rides included. Each ride covers one seat's fare.
+  rides             Int?
+  /// Student/senior: discount on one seat per booking, in basis points.
+  discountBps       Int?
+  /// Commuter passes can be limited to one route.
+  routeId           String?
+  /// Student and senior passes need staff to check an ID before they work.
+  needsVerification Boolean  @default(false)
+  minAge            Int?
+  maxAge            Int?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+
+  route  Route?     @relation(fields: [routeId], references: [id])
+  passes UserPass[]
+}
+
+enum PassStatus {
+  PENDING_PAYMENT
+  PENDING_VERIFICATION
+  ACTIVE
+  REJECTED
+  CANCELLED
+}
+
+model UserPass {
+  id           String     @id @default(cuid())
+  userId       String
+  productId    String
+  status       PassStatus @default(PENDING_PAYMENT)
+  holderName   String
+  holderAge    Int?
+  idNumber     String?
+  startsAt     DateTime?  @db.Date
+  expiresAt    DateTime?  @db.Date
+  ridesLeft    Int?
+  pricePaise   Int
+  reviewNote   String?
+  reviewedById String?
+  createdAt    DateTime   @default(now())
+
+  user     User        @relation(fields: [userId], references: [id])
+  product  PassProduct @relation(fields: [productId], references: [id])
+  bookings Booking[]
+  payments Payment[]
+
+  @@index([userId, status])
 }

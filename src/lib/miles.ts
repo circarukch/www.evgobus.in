@@ -88,8 +88,8 @@ export async function earnForBooking(bookingId: string) {
   const b = await db.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { seats: true, user: true } });
   if (!b.userId || b.agentId || b.status !== "CONFIRMED" || b.milesEarned > 0) return 0;
   const fares = b.seats.reduce((n, s) => n + s.farePaise, 0);
-  // Miles paid for part of the fare; earn only on the money part.
-  const earnBase = Math.max(0, fares - b.milesUsed * 100);
+  // Earn only on the part of the fare paid in money (not miles or a pass).
+  const earnBase = Math.max(0, fares - b.milesUsed * 100 - b.passDiscountPaise);
   const tier = await tierFor(b.userId);
   const miles = milesFor(earnBase, tier);
 
@@ -131,7 +131,9 @@ export async function applyMiles(bookingId: string, userId: string, requested: n
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const fares = b.seats.reduce((n, s) => n + s.farePaise, 0);
     const available = user.milesBalance + b.milesUsed;
-    const miles = Math.max(0, Math.min(Math.floor(requested), redeemLimit(fares, available)));
+    // Never more than what's left to pay (a pass may already cover most of it).
+    const payable = Math.floor(b.totalPaise / 100) + b.milesUsed;
+    const miles = Math.max(0, Math.min(Math.floor(requested), redeemLimit(fares, available), payable));
     const delta = miles - b.milesUsed;
     if (delta === 0) return miles;
     await post(tx, userId, delta > 0 ? "REDEEM" : "RETURN", -delta, { bookingId, note: b.pnr });

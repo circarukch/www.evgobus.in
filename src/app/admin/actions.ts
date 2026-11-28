@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { background } from "@/lib/background";
 import { sendBookingConfirmed } from "@/lib/notify";
 import { adjustWallet } from "@/lib/wallet";
+import { PassError, reviewPass } from "@/lib/passes";
 import { audit, boardingTime, requireAdmin, requireStaff, rupeesToPaise } from "@/lib/staff";
 import { isValidDateString, istInstant, parseTime } from "@/lib/time";
 import { errorText } from "@/i18n";
@@ -587,4 +588,63 @@ export async function revokeKeyAction(form: FormData) {
   const key = await db.apiKey.update({ where: { id: str(form, "keyId") }, data: { revokedAt: new Date() } });
   await audit(user.id, "apiKey.revoke", "Agent", key.agentId, { prefix: key.prefix });
   done(`/admin/agents/${key.agentId}`, `Key ${key.prefix}… revoked`);
+}
+
+// ---------- Passes ----------
+
+export async function reviewPassAction(form: FormData) {
+  const user = await requireStaff();
+  const id = str(form, "passId");
+  const approve = str(form, "decision") === "approve";
+  try {
+    await reviewPass(id, user.id, approve, str(form, "note"));
+  } catch (e) {
+    if (e instanceof PassError) done("/admin/passes", e.message, "error");
+    throw e;
+  }
+  await audit(user.id, approve ? "pass.approve" : "pass.reject", "UserPass", id, { note: str(form, "note") });
+  done("/admin/passes", approve ? "Pass approved and active" : "Pass rejected and refunded");
+}
+
+export async function createPassProductAction(form: FormData) {
+  const user = await requireAdmin();
+  const kind = str(form, "kind") as "COMMUTER" | "STUDENT" | "SENIOR";
+  const back = "/admin/passes";
+  if (!["COMMUTER", "STUDENT", "SENIOR"].includes(kind)) done(back, "Pick a pass type", "error");
+  const price = rupeesToPaise(form.get("price"));
+  const validDays = Number(str(form, "validDays"));
+  const rides = Number(str(form, "rides")) || null;
+  const pct = Number(str(form, "discount")) || null;
+  if (price === null || !(validDays > 0)) done(back, "Enter a price and how many days it lasts", "error");
+  if (kind === "COMMUTER" && !rides) done(back, "A commuter pass needs a number of rides", "error");
+  if (kind !== "COMMUTER" && !(pct && pct > 0 && pct <= 100)) done(back, "Enter the discount %", "error");
+  const name = str(form, "name");
+  if (!name) done(back, "Give the pass a name", "error");
+  const p = await db.passProduct.create({
+    data: {
+      code: `${kind}-${Date.now().toString(36)}`.toUpperCase(),
+      name,
+      kind,
+      description: str(form, "description") || name,
+      pricePaise: price!,
+      validDays,
+      rides: kind === "COMMUTER" ? rides : null,
+      discountBps: kind === "COMMUTER" ? null : Math.round(pct! * 100),
+      routeId: str(form, "routeId") || null,
+      needsVerification: kind !== "COMMUTER",
+      minAge: Number(str(form, "minAge")) || null,
+      maxAge: Number(str(form, "maxAge")) || null,
+    },
+  });
+  await audit(user.id, "passProduct.create", "PassProduct", p.id, { name, kind });
+  done(back, `${name} is on sale`);
+}
+
+export async function togglePassProductAction(form: FormData) {
+  const user = await requireAdmin();
+  const id = str(form, "productId");
+  const p = await db.passProduct.findUniqueOrThrow({ where: { id } });
+  await db.passProduct.update({ where: { id }, data: { active: !p.active } });
+  await audit(user.id, p.active ? "passProduct.pause" : "passProduct.resume", "PassProduct", id);
+  done("/admin/passes", p.active ? `${p.name} taken off sale (existing passes still work)` : `${p.name} on sale again`);
 }

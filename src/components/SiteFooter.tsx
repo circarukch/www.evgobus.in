@@ -3,6 +3,7 @@ import { getDict } from "@/i18n";
 
 const LINKS = [
   { href: "/manage", label: "Find my booking" },
+  { href: "/passes", label: "Passes" },
   { href: "/rewards", label: "EVGO Miles" },
   { href: "/developers", label: "Partner API" },
 ];

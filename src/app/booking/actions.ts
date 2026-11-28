@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { currentUser } from "@/lib/auth";
 import { payFromWallet } from "@/lib/wallet";
 import { applyMiles } from "@/lib/miles";
+import { PassError, applyPass } from "@/lib/passes";
 import { formatPaise } from "@/lib/money";
 import { BookingError, cancelBooking, confirmPaidBooking, getBookingForCustomer } from "@/lib/booking";
 import {
@@ -44,6 +45,13 @@ export async function startPayment(pnr: string, token: string): Promise<StartPay
       revalidatePath(`/booking/${booking.pnr}`);
     }
     return { kind: "error", message: await errorText("holdExpired") };
+  }
+
+  // Fully covered by a pass and/or miles: nothing to charge.
+  if (booking.totalPaise === 0) {
+    await confirmPaidBooking({ bookingId: booking.id, providerOrderId: null, providerPaymentId: null });
+    revalidatePath(`/booking/${booking.pnr}`);
+    return { kind: "confirmed" };
   }
 
   if (paymentsTestMode()) {
@@ -187,6 +195,25 @@ export async function applyMilesAction(form: FormData) {
       await applyMiles(booking.id, user.id, Number.isFinite(miles) ? miles : 0);
     } catch (e) {
       console.error("[miles]", e);
+    }
+  }
+  revalidatePath(`/booking/${pnr}`);
+  redirect(back);
+}
+
+/** The logged-in customer puts a pass on a held booking, or takes it off. */
+export async function applyPassAction(form: FormData) {
+  const pnr = String(form.get("pnr") ?? "");
+  const token = String(form.get("t") ?? "");
+  let back = `/booking/${pnr}?t=${encodeURIComponent(token)}`;
+  const user = await currentUser();
+  const booking = await getBookingForCustomer(pnr, token);
+  if (booking && user && booking.userId === user.id) {
+    try {
+      await applyPass(booking.id, user.id, form.get("remove") !== null ? null : String(form.get("passId") ?? ""));
+    } catch (e) {
+      if (!(e instanceof PassError)) throw e;
+      back += `&passError=${encodeURIComponent(e.message)}`;
     }
   }
   revalidatePath(`/booking/${pnr}`);

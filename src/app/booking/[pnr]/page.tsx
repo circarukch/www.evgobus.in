@@ -4,7 +4,8 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { CancelPanel } from "@/components/CancelPanel";
 import { PayPanel } from "@/components/PayPanel";
-import { applyMilesAction, payFromWalletAction } from "@/app/booking/actions";
+import { applyMilesAction, applyPassAction, payFromWalletAction } from "@/app/booking/actions";
+import { usablePasses } from "@/lib/passes";
 import { redeemLimit } from "@/lib/miles";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -19,11 +20,14 @@ import { formatDay, formatDuration, formatTime, istDateString } from "@/lib/time
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
-type Props = { params: Promise<{ pnr: string }>; searchParams: Promise<{ t?: string; walletError?: string }> };
+type Props = {
+  params: Promise<{ pnr: string }>;
+  searchParams: Promise<{ t?: string; walletError?: string; passError?: string }>;
+};
 
 export default async function BookingPage({ params, searchParams }: Props) {
   const { pnr } = await params;
-  const { t, walletError } = await searchParams;
+  const { t, walletError, passError } = await searchParams;
   const [booking, { t: tr, locale }] = await Promise.all([getBookingForCustomer(pnr, t), getDict()]);
   const L = tr.booking;
   const GENDER: Record<string, string> = { F: L.genderF, M: L.genderM, X: L.genderX };
@@ -47,6 +51,10 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const viewer = isPending ? await currentUser() : null;
   const fares = booking.seats.reduce((n, s) => n + s.farePaise, 0);
   const milesOwner = viewer && !booking.agentId && viewer.id === booking.userId ? viewer : null;
+  const passes = milesOwner ? await usablePasses(milesOwner.id, booking) : [];
+  const appliedPass = booking.userPassId
+    ? await db.userPass.findUnique({ where: { id: booking.userPassId }, include: { product: true } })
+    : null;
   const milesCap = milesOwner ? redeemLimit(fares, milesOwner.milesBalance + booking.milesUsed) : 0;
   const agent =
     viewer?.role === "AGENT" && viewer.agentId === booking.agentId
@@ -159,6 +167,14 @@ export default async function BookingPage({ params, searchParams }: Props) {
                       <td className="pt-2 text-right">{formatPaise(booking.flexiPaise)}</td>
                     </tr>
                   )}
+                  {booking.passDiscountPaise > 0 && (
+                    <tr>
+                      <td colSpan={2} className="pt-2 text-brand-800">
+                        Pass
+                      </td>
+                      <td className="pt-2 text-right text-brand-800">−{formatPaise(booking.passDiscountPaise)}</td>
+                    </tr>
+                  )}
                   {booking.milesUsed > 0 && (
                     <tr>
                       <td colSpan={2} className="pt-2 text-leaf-700">
@@ -226,6 +242,57 @@ export default async function BookingPage({ params, searchParams }: Props) {
             <button className="min-h-12 rounded-xl bg-leaf-700 px-4 font-bold text-white hover:bg-leaf-700/90">
               Pay {formatPaise(booking.totalPaise)} from wallet
             </button>
+          </form>
+        )}
+        {isPending && milesOwner && (passes.length > 0 || appliedPass) && (
+          <form
+            action={applyPassAction}
+            className="grid gap-2 rounded-2xl bg-brand-50 p-4 text-sm ring-1 ring-brand-800/20 sm:p-5 print:hidden"
+          >
+            <input type="hidden" name="pnr" value={booking.pnr} />
+            <input type="hidden" name="t" value={t} />
+            <h2 className="font-bold text-brand-900">Your pass</h2>
+            {passError && (
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 font-semibold text-red-800">
+                {passError}
+              </p>
+            )}
+            {appliedPass ? (
+              <>
+                <p className="text-slate-700">
+                  {appliedPass.product.name} applied: {formatPaise(booking.passDiscountPaise)} off one seat.
+                  {appliedPass.product.kind !== "COMMUTER" && ` Carry ID for ${appliedPass.holderName}.`}
+                </p>
+                <button name="remove" className="justify-self-start font-semibold text-brand-800 hover:underline">
+                  Don&apos;t use the pass
+                </button>
+              </>
+            ) : (
+              <>
+                {passes.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="passId"
+                      value={p.id}
+                      defaultChecked={p.id === passes[0].id}
+                      className="size-4"
+                    />
+                    <span>
+                      <b>{p.product.name}</b>
+                      <span className="text-slate-600">
+                        {p.product.kind === "COMMUTER"
+                          ? ` · ${p.ridesLeft} rides left, covers one seat`
+                          : ` · ${(p.product.discountBps ?? 0) / 100}% off one seat`}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+                <button className="min-h-11 justify-self-start rounded-xl bg-brand-900 px-4 font-bold text-white">
+                  Use pass
+                </button>
+              </>
+            )}
           </form>
         )}
         {isPending && milesOwner && (milesCap > 0 || booking.milesUsed > 0) && (

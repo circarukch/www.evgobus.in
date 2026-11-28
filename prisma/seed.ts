@@ -217,7 +217,60 @@ async function main() {
   }
 }
 
+/** SAMPLE passes. Prices and rules are placeholders; change them in Admin > Passes. */
+async function seedPasses() {
+  const products = [
+    {
+      code: "COMMUTER-10",
+      name: "Commuter 10",
+      kind: "COMMUTER" as const,
+      description: "10 one-way rides between Guntur and Hyderabad in 30 days. About 25% cheaper than single tickets.",
+      pricePaise: 5499_00,
+      validDays: 30,
+      rides: 10,
+    },
+    {
+      code: "COMMUTER-20",
+      name: "Commuter 20",
+      kind: "COMMUTER" as const,
+      description: "20 one-way rides in 60 days, for weekly travellers. About 30% cheaper than single tickets.",
+      pricePaise: 9999_00,
+      validDays: 60,
+      rides: 20,
+    },
+    {
+      code: "STUDENT-1Y",
+      name: "Student pass",
+      kind: "STUDENT" as const,
+      description:
+        "20% off your own seat on every trip for a year. For students aged 16 to 30 with a valid college or school ID.",
+      pricePaise: 199_00,
+      validDays: 365,
+      discountBps: 2000,
+      needsVerification: true,
+      minAge: 16,
+      maxAge: 30,
+    },
+    {
+      code: "SENIOR-1Y",
+      name: "Senior citizen pass",
+      kind: "SENIOR" as const,
+      description: "25% off your own seat on every trip for a year, free for travellers aged 60 and over.",
+      pricePaise: 0,
+      validDays: 365,
+      discountBps: 2500,
+      needsVerification: true,
+      minAge: 60,
+    },
+  ];
+  for (const p of products) {
+    await db.passProduct.upsert({ where: { code: p.code }, update: {}, create: p });
+  }
+  console.log(`Seeded ${products.length} pass types`);
+}
+
 main()
+  .then(seedPasses)
   .catch((e) => {
     console.error(e);
     process.exit(1);

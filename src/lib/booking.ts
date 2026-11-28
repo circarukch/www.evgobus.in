@@ -4,6 +4,7 @@ import type { ErrorCode } from "@/i18n";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { earnForBooking, settleMilesOnCancel } from "@/lib/miles";
+import { settlePassOnCancel } from "@/lib/passes";
 import { refundToWallet } from "@/lib/wallet";
 import { background } from "@/lib/background";
 import { sendBookingCancelled, sendBookingConfirmed } from "@/lib/notify";
@@ -325,7 +326,10 @@ export async function cancelBooking(bookingId: string, boardAt: Date, opts: Canc
       where: { id: bookingId },
       data: { status: "CANCELLED", cancelledAt: new Date(), holdExpiresAt: null },
     });
-    await db.$transaction((tx) => settleMilesOnCancel(tx, bookingId, 1));
+    await db.$transaction(async (tx) => {
+      await settleMilesOnCancel(tx, bookingId, 1);
+      await settlePassOnCancel(tx, bookingId, 1);
+    });
     if (tellWaitlist) background(() => notifyWaitlist(bookingId));
     return { refundPaise: 0 };
   }
@@ -333,7 +337,8 @@ export async function cancelBooking(bookingId: string, boardAt: Date, opts: Canc
   if (!opts.force && boardAt.getTime() <= Date.now()) throw new BookingError("departed");
 
   // Fares paid with miles come back as miles, not money.
-  const cashFares = Math.max(0, refundableBase(booking.seats) - booking.milesUsed * 100);
+  // Pass discounts aren't refunded as money either (a commuter ride goes back on the pass).
+  const cashFares = Math.max(0, refundableBase(booking.seats) - booking.milesUsed * 100 - booking.passDiscountPaise);
   const share = opts.full ? 1 : refundPolicy(boardAt).percent / 100;
   const refundPaise = opts.full ? cashFares + booking.flexiPaise : Math.floor(cashFares * share);
 
@@ -345,6 +350,7 @@ export async function cancelBooking(bookingId: string, boardAt: Date, opts: Canc
     // Agent wallet bookings are refunded to the wallet, not to a card.
     if (booking.walletPaid) await refundToWallet(tx, booking, refundPaise, refundableBase(booking.seats));
     await settleMilesOnCancel(tx, bookingId, share);
+    await settlePassOnCancel(tx, bookingId, share);
   });
 
   if (refundPaise > 0 && !booking.walletPaid && razorpayConfigured()) {

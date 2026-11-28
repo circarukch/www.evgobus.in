@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { confirmPaidBooking } from "@/lib/booking";
+import { markPassPaid } from "@/lib/passes";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 
 /**
@@ -26,6 +27,18 @@ export async function POST(req: Request) {
 
   const payment = await db.payment.findUnique({ where: { providerOrderId: orderId } });
   if (!payment) return NextResponse.json({ ok: true, ignored: "unknown order" });
+
+  if (payment.userPassId) {
+    if (payment.status !== "CAPTURED") {
+      await db.payment.update({
+        where: { id: payment.id },
+        data: { status: "CAPTURED", providerPaymentId: entity?.id ?? payment.providerPaymentId, raw: event },
+      });
+    }
+    await markPassPaid(payment.userPassId);
+    return NextResponse.json({ ok: true, outcome: "pass" });
+  }
+  if (!payment.bookingId) return NextResponse.json({ ok: true, ignored: "no booking" });
 
   const outcome = await confirmPaidBooking({
     bookingId: payment.bookingId,

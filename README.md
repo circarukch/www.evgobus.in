@@ -123,3 +123,11 @@ Give a crew member the conductor role under Admin → Staff. On their phone they
 - Cancelling takes back the miles a trip earned and returns spent miles in the same share as the refund. Cash refunds cover only the part paid in money. Holds that lapse return their miles.
 - Referral links (`/r/CODE`): when a new customer's first trip is confirmed, both get 100 miles.
 - Agent bookings don't earn miles; agents earn commission instead.
+
+## Passes (`/passes`, admin → Passes)
+
+- **Commuter** ride packs (sample: 10 rides in 30 days for ₹5,499; 20 in 60 days for ₹9,999). Each ride covers one seat's fare. They start when paid.
+- **Student** (₹199, 20% off one seat per booking, ages 16–30) and **Senior** (free, 25% off, 60+) passes. They need staff to check an ID number in the admin queue first. Rejected passes are refunded.
+- Customers buy passes online (Razorpay, or instantly in test mode) and use them on a held booking with **Use pass**. A booking fully covered by a pass and miles confirms with no payment.
+- Cancelling gives the commuter ride back when a refund is due. The pass discount isn't paid out as money.
+- Admins create pass types (rides or discount %, price, validity, optional route, age limits) and take them off sale. Sample passes come from the seed.
