@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 const ITEMS: NavItem[] = [
-  { href: "/operator", label: "Overview" },
+  { href: "/operator", label: "Dashboard" },
   { href: "/operator/departures", label: "Departures" },
   { href: "/operator/bookings", label: "Bookings" },
   { href: "/operator/routes", label: "Routes & fares" },
@@ -29,7 +29,7 @@ export default async function OperatorLayout({ children }: { children: React.Rea
       <div className="bg-gradient-to-r from-brand-800 via-teal-brand to-leaf-400 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/80">Operator dashboard</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-white/80">Operator Dashboard</p>
             <p className="truncate text-lg font-extrabold">{operator.name}</p>
           </div>
           <div className="flex items-center gap-2">

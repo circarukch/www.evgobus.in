@@ -7,7 +7,7 @@ import { formatPaise } from "@/lib/money";
 import { istDateString, istInstant } from "@/lib/time";
 import { requireAdmin } from "@/lib/staff";
 
-export const metadata: Metadata = { title: "Agents & partners" };
+export const metadata: Metadata = { title: "Agent Database" };
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin("/admin/agents");
@@ -28,7 +28,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageTitle
-        title="Agents & partners"
+        title="Agent Database"
         sub="Travel agents sell on the site; partners sell through the API. Both pay from a prepaid wallet."
       />
       <Flash ok={sp.ok} error={sp.error} />
@@ -62,7 +62,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         )}
       </Card>
 
-      <Card title="Add an agent or partner" className="mt-5">
+      <Card title="Create an agent account" className="mt-5">
         <form action={createAgentAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={label}>
             Business name

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const ITEMS: NavItem[] = [
-  { href: "/agent", label: "Overview" },
+  { href: "/agent", label: "Dashboard" },
   { href: "/agent/bulk", label: "Bulk booking" },
   { href: "/agent/activity", label: "Activity" },
   { href: "/agent/wallet", label: "Wallet & API" },
@@ -23,7 +23,7 @@ export default async function AgentLayout({ children }: { children: React.ReactN
       <div className="bg-gradient-to-r from-brand-800 via-teal-brand to-leaf-400 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/80">Agent dashboard</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-white/80">Agent Dashboard</p>
             <p className="truncate text-lg font-extrabold">{agent.name}</p>
           </div>
           <div className="text-right">

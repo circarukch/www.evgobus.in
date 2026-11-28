@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
-import { currentUser, normalisePhone } from "@/lib/auth";
+import { normalisePhone } from "@/lib/auth";
 import { ensureTrip } from "@/lib/booking";
 import { db } from "@/lib/db";
 import { validateLayout } from "@/lib/layouts";
@@ -26,38 +26,7 @@ function done(path: string, msg: string, kind: "ok" | "error" = "ok"): never {
   redirect(`${path}${sep}${kind}=${encodeURIComponent(msg)}`);
 }
 
-// ---------- Applying and company profile ----------
-
-/** A customer applies to sell their buses on EVGO. They can set up straight away; sales start once approved. */
-export async function applyAction(form: FormData) {
-  const user = await currentUser();
-  if (!user) redirect("/login?next=/operator/apply");
-  if (user.operatorId) redirect("/operator");
-  const back = "/operator/apply";
-  if (user.role !== "CUSTOMER")
-    done(back, "This account is already a staff or agent account. Use another mobile number.", "error");
-  const name = str(form, "name");
-  if (name.length < 2) done(back, "Enter your company or brand name", "error");
-  if (!str(form, "contactName")) done(back, "Enter a contact person", "error");
-  const op = await db.operator.create({
-    data: {
-      name,
-      legalName: str(form, "legalName") || null,
-      contactName: str(form, "contactName"),
-      contactPhone: user.phone,
-      contactEmail: str(form, "email") || null,
-      gstin: str(form, "gstin").toUpperCase() || null,
-      city: str(form, "city") || null,
-      fleetSize: int(form, "fleetSize"),
-    },
-  });
-  await db.user.update({
-    where: { id: user.id },
-    data: { role: "OPERATOR", operatorId: op.id, name: user.name ?? str(form, "contactName") },
-  });
-  await audit(user.id, "operator.apply", "Operator", op.id, { name });
-  done("/operator", "Thanks! Set up your buses and routes now. EVGO will review and switch on sales.");
-}
+// ---------- Company profile ----------
 
 export async function updateProfileAction(form: FormData) {
   const { user, operatorId } = await requireOperator();

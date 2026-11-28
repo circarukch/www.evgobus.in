@@ -27,7 +27,7 @@ export default async function AdminHome() {
 
   return (
     <>
-      <PageTitle title="Overview" sub={`Today, ${formatDay(today, "long")}`} />
+      <PageTitle title="Admin Dashboard" sub={`Today, ${formatDay(today, "long")}`} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
           label="Sold today"
