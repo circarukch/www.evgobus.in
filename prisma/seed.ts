@@ -7,11 +7,12 @@
  * is safe: it upserts by stable codes.
  */
 import "dotenv/config";
+import { databaseUrl } from "../scripts/db-url.mjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 
 const db = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaPg({ connectionString: databaseUrl() }),
 });
 
 type StopSeed = {
