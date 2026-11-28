@@ -10,15 +10,22 @@ export const LOCALE_COOKIE = "evgo_lang";
 
 const DICTS: Record<Locale, Dict> = { en, te, hi };
 
+/**
+ * Languages offered to visitors. English only for launch; the Telugu and Hindi
+ * dictionaries stay in the code (machine-drafted, need native review) so they
+ * can be switched back on by adding them here.
+ */
+export const ENABLED_LOCALES: readonly Locale[] = ["en"];
+
 /** Cookie choice first, then the browser's Accept-Language, then English. */
 export async function getLocale(): Promise<Locale> {
+  if (ENABLED_LOCALES.length === 1) return ENABLED_LOCALES[0];
   const chosen = (await cookies()).get(LOCALE_COOKIE)?.value;
-  if (LOCALES.includes(chosen as Locale)) return chosen as Locale;
+  if (ENABLED_LOCALES.includes(chosen as Locale)) return chosen as Locale;
   const accept = (await headers()).get("accept-language") ?? "";
   for (const part of accept.split(",")) {
-    const code = part.trim().slice(0, 2).toLowerCase();
-    if (code === "te" || code === "hi") return code;
-    if (code === "en") return "en";
+    const code = part.trim().slice(0, 2).toLowerCase() as Locale;
+    if (ENABLED_LOCALES.includes(code)) return code;
   }
   return "en";
 }
@@ -29,7 +36,8 @@ export async function getDict() {
 }
 
 export function dictFor(locale: Locale) {
-  return DICTS[locale];
+  // Messages for bookings made while another language was on still go out in English.
+  return DICTS[ENABLED_LOCALES.includes(locale) ? locale : "en"];
 }
 
 export { fmt } from "./fmt";

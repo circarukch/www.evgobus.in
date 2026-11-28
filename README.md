@@ -85,3 +85,7 @@ panel will manage this instead.
 4. Redeploy. The `vercel-build` script runs migrations, seeds when `SEED_DEMO=true`, and builds. Every branch push gets its own preview URL.
 
 For going live, remove the three test flags, set `SITE_URL=https://www.evgobus.in`, and add the Razorpay and MSG91 keys.
+
+## Languages
+
+The site is English only for launch. Telugu and Hindi dictionaries (`src/i18n/te.ts`, `hi.ts`, machine-drafted, need native review) are kept in the code; add them to `ENABLED_LOCALES` in `src/i18n/index.ts` to bring back the language switcher.

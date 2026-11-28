@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { setLocaleAction } from "@/app/lang/actions";
 import { Logo } from "@/components/Logo";
-import { LOCALES, LOCALE_NAMES, getDict } from "@/i18n";
+import { ENABLED_LOCALES, LOCALE_NAMES, getDict } from "@/i18n";
 import { currentUser } from "@/lib/auth";
 
 const SHORT: Record<string, string> = { en: "EN", te: "తె", hi: "हि" };
@@ -16,23 +16,25 @@ export async function SiteHeader() {
         </Link>
         <nav className="flex items-center gap-1 text-sm font-semibold sm:gap-3">
           <span className="mr-2 hidden text-brand-800 xl:inline">{t.meta.tagline}</span>
-          <form action={setLocaleAction} aria-label={t.nav.language} className="flex rounded-lg bg-slate-100 p-0.5">
-            {LOCALES.map((l) => (
-              <button
-                key={l}
-                name="locale"
-                value={l}
-                lang={l}
-                title={LOCALE_NAMES[l]}
-                aria-pressed={l === locale}
-                className={`min-h-8 min-w-8 rounded-md px-1.5 text-xs font-bold ${
-                  l === locale ? "bg-white text-brand-900 shadow-sm" : "text-slate-500 hover:text-brand-900"
-                }`}
-              >
-                {SHORT[l]}
-              </button>
-            ))}
-          </form>
+          {ENABLED_LOCALES.length > 1 && (
+            <form action={setLocaleAction} aria-label={t.nav.language} className="flex rounded-lg bg-slate-100 p-0.5">
+              {ENABLED_LOCALES.map((l) => (
+                <button
+                  key={l}
+                  name="locale"
+                  value={l}
+                  lang={l}
+                  title={LOCALE_NAMES[l]}
+                  aria-pressed={l === locale}
+                  className={`min-h-8 min-w-8 rounded-md px-1.5 text-xs font-bold ${
+                    l === locale ? "bg-white text-brand-900 shadow-sm" : "text-slate-500 hover:text-brand-900"
+                  }`}
+                >
+                  {SHORT[l]}
+                </button>
+              ))}
+            </form>
+          )}
           <Link href="/manage" className="hidden rounded-lg px-2 py-1.5 text-brand-900 hover:bg-brand-50 md:inline">
             {t.nav.findBooking}
           </Link>
