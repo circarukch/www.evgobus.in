@@ -1,3 +1,4 @@
+import { HOUSE_OPERATOR_ID } from "@/lib/operators";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -40,7 +41,8 @@ export default async function BookPage({ params, searchParams }: Props) {
       </Link>
       <header className="mt-2 rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-teal-brand p-4 text-white sm:p-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-white/70">
-          {formatDay(istDateString(ctx.board.at), "long", locale)} · {t.seat.coach}
+          {formatDay(istDateString(ctx.board.at), "long", locale)} ·{" "}
+          {ctx.schedule.route.operator.id === HOUSE_OPERATOR_ID ? t.seat.coach : ctx.schedule.route.operator.name}
         </p>
         <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="min-w-0">

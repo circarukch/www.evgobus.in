@@ -19,7 +19,7 @@ export async function createKeyAction(_prev: KeyState, form: FormData): Promise<
   const live = await db.apiKey.count({ where: { agentId, revokedAt: null } });
   if (live >= 5) return { error: "You can have up to 5 keys. Revoke one first." };
   const key = await createApiKey(agentId, String(form.get("name") ?? "").trim());
-  revalidatePath("/agent");
+  revalidatePath("/agent", "layout");
   return { key };
 }
 
@@ -29,5 +29,5 @@ export async function revokeOwnKeyAction(form: FormData) {
     where: { id: String(form.get("keyId") ?? ""), agentId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
-  revalidatePath("/agent");
+  revalidatePath("/agent", "layout");
 }

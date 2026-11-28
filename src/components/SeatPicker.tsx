@@ -40,6 +40,9 @@ const input =
   "mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm focus:border-leaf-500 focus:outline-none focus:ring-2 focus:ring-leaf-400/40 aria-[invalid=true]:border-red-500";
 const label = "block text-xs font-semibold uppercase tracking-wide text-slate-500";
 
+/** Columns in a deck (seats plus aisle gaps), so operator layouts of any width draw correctly. */
+const deckWidth = (deck: SeatMap["decks"][number]) => Math.max(1, ...deck.rows.map((r) => r.length));
+
 export function SeatPicker(props: Props) {
   const { t: dict } = useI18n();
   const t = dict.seat;
@@ -236,7 +239,7 @@ export function SeatPicker(props: Props) {
               className="mx-auto mt-4 w-full max-w-xs rounded-3xl border-2 border-slate-200 p-3 pt-2"
             >
               <div className="mb-2 flex items-center justify-between border-b border-dashed border-slate-200 pb-2 text-xs text-slate-500">
-                <span>{t.front}</span>
+                <span>{props.seatMap.decks.length > 1 ? `${deck.name} · ${t.front}` : t.front}</span>
                 <svg
                   viewBox="0 0 24 24"
                   className="h-6 w-6 text-slate-400"
@@ -252,7 +255,11 @@ export function SeatPicker(props: Props) {
               </div>
               <div className="grid gap-2">
                 {deck.rows.map((row, r) => (
-                  <div key={r} className="grid grid-cols-5 gap-2">
+                  <div
+                    key={r}
+                    className="grid gap-2"
+                    style={{ gridTemplateColumns: `repeat(${deckWidth(deck)}, minmax(0, 1fr))` }}
+                  >
                     {row.map((seat, c) => {
                       if (!seat) return <span key={c} aria-hidden="true" />;
                       const isTaken = taken.has(seat.code);

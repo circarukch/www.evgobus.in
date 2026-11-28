@@ -12,7 +12,10 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const [routes, stops] = await Promise.all([
     db.route.findMany({
-      include: { _count: { select: { stops: true, fares: true, schedules: { where: { active: true } } } } },
+      include: {
+        operator: { select: { name: true } },
+        _count: { select: { stops: true, fares: true, schedules: { where: { active: true } } } },
+      },
       orderBy: { code: "asc" },
     }),
     db.stop.findMany({ orderBy: [{ city: "asc" }, { name: "asc" }] }),
@@ -32,7 +35,7 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
                   {r.name}
                 </Link>
                 <p className="text-xs text-slate-500">
-                  {r.code} · {r.distanceKm} km
+                  {r.code} · {r.distanceKm} km · {r.operator.name}
                 </p>
               </td>
               <td className={td}>{r._count.stops}</td>

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { HOUSE_OPERATOR_ID, liveRouteWhere } from "@/lib/operators";
 import { addDays, istInstant, isoWeekday } from "@/lib/time";
 
 /**
@@ -29,7 +30,7 @@ export async function listPlaces(): Promise<Place[]> {
   const stops = await db.stop.findMany({
     where: {
       routeStops: {
-        some: { route: { active: true }, OR: [{ canBoard: true }, { canDrop: true }] },
+        some: { route: liveRouteWhere, OR: [{ canBoard: true }, { canDrop: true }] },
       },
     },
     orderBy: [{ city: "asc" }, { name: "asc" }],
@@ -69,6 +70,8 @@ export type TripOption = {
   scheduleId: string;
   serviceDate: string;
   routeName: string;
+  /** Set when a partner operator (not EVGO itself) runs this bus. */
+  operatorName: string | null;
   board: { slug: string; name: string; city: string; landmark: string | null; at: Date };
   drop: { slug: string; name: string; city: string; landmark: string | null; at: Date };
   durationMinutes: number;
@@ -96,10 +99,11 @@ function matches(ref: PlaceRef, stop: { slug: string; city: string }) {
 
 export async function searchTrips(input: SearchInput): Promise<SearchResult> {
   const routes = await db.route.findMany({
-    where: { active: true },
+    where: liveRouteWhere,
     include: {
       stops: { include: { stop: true }, orderBy: { sequence: "asc" } },
       fares: true,
+      operator: { select: { id: true, name: true } },
       schedules: { where: { active: true }, include: { layout: true } },
     },
   });
@@ -145,6 +149,7 @@ export async function searchTrips(input: SearchInput): Promise<SearchResult> {
           scheduleId: schedule.id,
           serviceDate,
           routeName: route.name,
+          operatorName: route.operator.id === HOUSE_OPERATOR_ID ? null : route.operator.name,
           board: {
             slug: boardStop.stop.slug,
             name: boardStop.stop.name,

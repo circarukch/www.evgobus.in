@@ -35,7 +35,10 @@ model Route {
   destCity   String
   distanceKm Int
   active     Boolean @default(true)
+  /// The bus company running this route. EVGO's own fleet is the operator "evgo".
+  operatorId String  @default("evgo")
 
+  operator  Operator    @relation(fields: [operatorId], references: [id])
   stops     RouteStop[]
   fares     Fare[]
   schedules Schedule[]
@@ -82,8 +85,13 @@ model SeatLayout {
   id        String @id @default(cuid())
   name      String
   /// JSON: { decks: [{ name, rows: [[ { code, type, class } | null ]] }] }
-  map       Json
-  seatCount Int
+  map        Json
+  seatCount  Int
+  /// The operator that drew this layout; null for EVGO's shared templates.
+  operatorId String?
+  createdAt  DateTime  @default(now())
+
+  operator  Operator? @relation(fields: [operatorId], references: [id])
 
   buses     Bus[]
   schedules Schedule[]
@@ -98,7 +106,9 @@ model Bus {
   batteryKwh Int?
   rangeKm    Int?
   active     Boolean  @default(true)
+  operatorId String   @default("evgo")
 
+  operator Operator   @relation(fields: [operatorId], references: [id])
   layout SeatLayout @relation(fields: [layoutId], references: [id])
   trips  Trip[]
 }
@@ -164,6 +174,8 @@ model User {
   email        String?
   role         UserRole @default(CUSTOMER)
   agentId      String?
+  /// Set for staff of a bus operator; they manage that operator's fleet in /operator.
+  operatorId   String?
   /// EVGO Miles: 1 mile = ₹1 off a future fare.
   milesBalance Int      @default(0)
   referralCode String?  @unique
@@ -172,7 +184,8 @@ model User {
 
   miles MilesLedger[]
 
-  agent Agent? @relation(fields: [agentId], references: [id])
+  agent    Agent?    @relation(fields: [agentId], references: [id])
+  operator Operator? @relation(fields: [operatorId], references: [id])
 
   bookings   Booking[]
   sessions   Session[]
@@ -225,6 +238,8 @@ model Booking {
   agentCommissionPaise Int           @default(0)
   /// The partner's own reference, unique per agent, so a retried API call can't book twice.
   partnerRef           String?
+  /// Group or corporate name on a bulk booking, e.g. "Infosys offsite".
+  groupName            String?
   /// Miles spent on this booking (₹1 each) and earned by it.
   milesUsed            Int           @default(0)
   milesEarned          Int           @default(0)
@@ -518,4 +533,35 @@ model UserPass {
   payments Payment[]
 
   @@index([userId, status])
+}
+
+enum OperatorStatus {
+  /// Applied or onboarded; can set up buses and routes, but nothing is on sale yet.
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+/// A bus company that sells seats on EVGO. Each operator manages only its own
+/// buses, seat layouts, routes, fares and schedules. Stops are shared.
+model Operator {
+  id           String         @id @default(cuid())
+  name         String
+  legalName    String?
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+  gstin        String?
+  city         String?
+  fleetSize    Int?
+  status       OperatorStatus @default(PENDING)
+  /// EVGO's note on approval or suspension.
+  reviewNote   String?
+  approvedAt   DateTime?
+  createdAt    DateTime       @default(now())
+
+  users   User[]
+  routes  Route[]
+  buses   Bus[]
+  layouts SeatLayout[]
 }

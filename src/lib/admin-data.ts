@@ -9,15 +9,15 @@ export function runsOn(s: ScheduleLike, date: string) {
 }
 
 /** Every departure on a date, with its trip row (if any booking or staff action created one) and sales. */
-export async function dayTrips(date: string) {
+export async function dayTrips(date: string, operatorId?: string) {
   const day = new Date(`${date}T00:00:00Z`);
   const schedules = await db.schedule.findMany({
-    where: { active: true, route: { active: true } },
+    where: { active: true, route: { active: true, ...(operatorId ? { operatorId } : {}) } },
     include: { route: true, layout: { select: { seatCount: true } } },
     orderBy: [{ route: { code: "asc" } }, { departMinutes: "asc" }],
   });
   const trips = await db.trip.findMany({
-    where: { serviceDate: day },
+    where: { serviceDate: day, ...(operatorId ? { schedule: { route: { operatorId } } } : {}) },
     include: {
       bus: true,
       bookings: {
@@ -49,10 +49,10 @@ export async function dayTrips(date: string) {
 export type DayTrip = Awaited<ReturnType<typeof dayTrips>>[number];
 
 /** Totals per service date for a date range (inclusive). */
-export async function salesByServiceDate(from: string, to: string) {
+export async function salesByServiceDate(from: string, to: string, operatorId?: string) {
   const out = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const trips = await dayTrips(d);
+    const trips = await dayTrips(d, operatorId);
     out.push({
       date: d,
       departures: trips.filter((t) => t.trip?.status !== "CANCELLED").length,
@@ -66,11 +66,12 @@ export async function salesByServiceDate(from: string, to: string) {
 }
 
 /** Money in and out by the day it happened (IST), for the finance report. */
-export async function bookingsReport(from: string, to: string) {
+export async function bookingsReport(from: string, to: string, operatorId?: string) {
   const start = istInstant(from, 0);
   const end = istInstant(addDays(to, 1), 0);
   return db.booking.findMany({
     where: {
+      ...(operatorId ? { trip: { schedule: { route: { operatorId } } } } : {}),
       OR: [
         { createdAt: { gte: start, lt: end }, status: { in: ["CONFIRMED", "COMPLETED", "CANCELLED", "RESCHEDULED"] } },
         { cancelledAt: { gte: start, lt: end } },

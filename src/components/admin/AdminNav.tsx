@@ -5,13 +5,21 @@ import { usePathname } from "next/navigation";
 
 export type NavItem = { href: string; label: string };
 
-export function AdminNav({ items }: { items: NavItem[] }) {
+export function AdminNav({
+  items,
+  root = "/admin",
+  label = "Admin",
+}: {
+  items: NavItem[];
+  root?: string;
+  label?: string;
+}) {
   const path = usePathname();
   return (
-    <nav aria-label="Admin" className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
+    <nav aria-label={label} className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
       <ul className="flex gap-1 lg:flex-col">
         {items.map((it) => {
-          const active = it.href === "/admin" ? path === "/admin" : path.startsWith(it.href);
+          const active = it.href === root ? path === root : path.startsWith(it.href);
           return (
             <li key={it.href}>
               <Link

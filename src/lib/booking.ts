@@ -126,6 +126,7 @@ export async function createHeldBooking(
     agentId?: string;
     partnerRef?: string;
     source?: string;
+    groupName?: string;
   } = {},
 ) {
   const ctx = await getTripContext(input.scheduleId, input.serviceDate, input.from, input.to);
@@ -185,6 +186,7 @@ export async function createHeldBooking(
         rescheduledFromId: opts.rescheduledFromId,
         agentId: opts.agentId,
         partnerRef: opts.partnerRef,
+        groupName: opts.groupName || null,
         source: opts.source ?? (opts.agentId ? "agent" : "web"),
         holdExpiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000),
         seats: {
