@@ -12,6 +12,9 @@ export const te: Dict = {
     findBooking: "బుకింగ్ వెతకండి",
     myTrips: "నా ప్రయాణాలు",
     login: "లాగిన్",
+    manageBookings: "Manage Bookings",
+    manageShort: "Bookings",
+    contact: "Contact",
     language: "భాష",
   },
   home: {

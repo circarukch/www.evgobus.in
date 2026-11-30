@@ -12,6 +12,9 @@ export const hi: Dict = {
     findBooking: "बुकिंग खोजें",
     myTrips: "मेरी यात्राएँ",
     login: "लॉग इन",
+    manageBookings: "Manage Bookings",
+    manageShort: "Bookings",
+    contact: "Contact",
     language: "भाषा",
   },
   home: {
