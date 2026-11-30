@@ -13,6 +13,9 @@ export const en = {
     findBooking: "Find booking",
     myTrips: "My trips",
     login: "Log in",
+    manageBookings: "Manage Bookings",
+    manageShort: "Bookings",
+    contact: "Contact",
     language: "Language",
   },
   home: {
